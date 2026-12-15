@@ -1,0 +1,22 @@
+{
+  "fr": {
+    "app_title": "Préparation TEFAQ / TCF Québec (B2)",
+    "nav_placement": "1. Test de classement",
+    "nav_modules": "2. Modules d'apprentissage",
+    "nav_final": "3. Examen final B2",
+    "welcome_placement": "Test de classement (Sans limite de temps)",
+    "submit_btn": "Soumettre mes réponses",
+    "fail_msg": "Score : {score}%. Vous n'avez pas atteint le seuil minimal de 60%. L'accès aux cours est bloqué.",
+    "b1_msg": "Score : {score}%. Félicitations ! Vous commencez au niveau B1.",
+    "b2_msg": "Score : {score}%. Excellent ! Le niveau B1 est validé. Vous accédez directement au niveau B2.",
+    "locked_msg": "Ce module est verrouillé. Veuillez réussir l'étape précédente.",
+    "listen_audio": "Écouter l'audio (Accent québécois)",
+    "module_passed": "Module réussi ! Le module suivant est débloqué.",
+    "module_failed": "Score insuffisant (minimum 70% requis). Réessayez.",
+    "final_warning": "Attention : Vous avez 2 minutes (120 secondes) pour terminer cet examen B2.",
+    "start_final": "Commencer l'examen chronométré",
+    "time_left": "Temps restant : {sec} secondes",
+    "time_up": "Temps écoulé ! Examen terminé.",
+    "final_passed": "Félicitations ! Vous avez réussi l'examen final B2 avec {score}% !"
+  }
+}

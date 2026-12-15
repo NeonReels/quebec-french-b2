@@ -1,0 +1,487 @@
+{
+  "placement_test": [
+    {
+      "question": "Quel mot québécois désigne une voiture ?",
+      "options": [
+        "Un char",
+        "Un vélo",
+        "Un bateau",
+        "Un avion"
+      ],
+      "answer": "Un char"
+    },
+    {
+      "question": "Que signifie « Il mouille » au Québec ?",
+      "options": [
+        "Il pleut",
+        "Il neige",
+        "Il fait chaud",
+        "Il vente"
+      ],
+      "answer": "Il pleut"
+    },
+    {
+      "question": "Que signifie « magasiner » au Québec ?",
+      "options": [
+        "Faire du shopping",
+        "Lire un magazine",
+        "Ranger le garage",
+        "Cuisiner"
+      ],
+      "answer": "Faire du shopping"
+    },
+    {
+      "question": "Que met-on sur la tête en hiver au Québec ?",
+      "options": [
+        "Une tuque",
+        "Des gougounes",
+        "Un chandail",
+        "Des mitaines"
+      ],
+      "answer": "Une tuque"
+    },
+    {
+      "question": "Comment dit-on « le petit-déjeuner » au Québec ?",
+      "options": [
+        "Le déjeuner",
+        "Le dîner",
+        "Le souper",
+        "La collation"
+      ],
+      "answer": "Le déjeuner"
+    },
+    {
+      "question": "Que veut dire « Il fait frette » ?",
+      "options": [
+        "Il fait très froid",
+        "Il fait humide",
+        "Il fait doux",
+        "Il y a du vent"
+      ],
+      "answer": "Il fait très froid"
+    },
+    {
+      "question": "Au Québec, un « dépanneur » est :",
+      "options": [
+        "Une petite épicerie de quartier",
+        "Un mécanicien",
+        "Un ordinateur",
+        "Un taxi"
+      ],
+      "answer": "Une petite épicerie de quartier"
+    },
+    {
+      "question": "Hier soir, nous _____ au cinéma.",
+      "options": [
+        "sommes allés",
+        "avons allé",
+        "allions",
+        "irons"
+      ],
+      "answer": "sommes allés"
+    },
+    {
+      "question": "Tu as parlé à Marie ? Oui, je _____ ai téléphoné.",
+      "options": [
+        "lui",
+        "la",
+        "leur",
+        "y"
+      ],
+      "answer": "lui"
+    },
+    {
+      "question": "Demain, s’il fait beau, nous _____ une randonnée.",
+      "options": [
+        "ferons",
+        "faisons",
+        "ferions",
+        "avons fait"
+      ],
+      "answer": "ferons"
+    },
+    {
+      "question": "Que veut dire « C’est plate » au Québec ?",
+      "options": [
+        "C’est ennuyeux ou dommage",
+        "C’est amusant",
+        "C’est délicieux",
+        "C’est cher"
+      ],
+      "answer": "C’est ennuyeux ou dommage"
+    },
+    {
+      "question": "Elle habite à Montréal _____ cinq ans.",
+      "options": [
+        "depuis",
+        "pendant",
+        "pour",
+        "dans"
+      ],
+      "answer": "depuis"
+    },
+    {
+      "question": "Quel mot québécois signifie « travailler » ?",
+      "options": [
+        "Jober",
+        "Chiller",
+        "Jaser",
+        "Niaiser"
+      ],
+      "answer": "Jober"
+    },
+    {
+      "question": "Que signifie le verbe « jaser » au Québec ?",
+      "options": [
+        "Bavarder amicalement",
+        "Crier fort",
+        "Chanter",
+        "Mentir"
+      ],
+      "answer": "Bavarder amicalement"
+    },
+    {
+      "question": "Ce sont les livres _____ j’ai besoin.",
+      "options": [
+        "dont",
+        "que",
+        "qui",
+        "où"
+      ],
+      "answer": "dont"
+    },
+    {
+      "question": "Il faut que tu _____ tes papiers avant vendredi.",
+      "options": [
+        "prépares",
+        "prépares-tu",
+        "prépareras",
+        "préparais"
+      ],
+      "answer": "prépares"
+    },
+    {
+      "question": "Tu vas à Québec ? Oui, j’_____ vais en autobus.",
+      "options": [
+        "y",
+        "en",
+        "lui",
+        "le"
+      ],
+      "answer": "y"
+    },
+    {
+      "question": "Que signifie « Avoir hâte » ?",
+      "options": [
+        "Attendre avec impatience",
+        "Être en retard",
+        "Avoir peur",
+        "Être fatigué"
+      ],
+      "answer": "Attendre avec impatience"
+    },
+    {
+      "question": "Si j’avais plus d’argent, je _____ un grand appartement.",
+      "options": [
+        "louerais",
+        "louerai",
+        "loue",
+        "avais loué"
+      ],
+      "answer": "louerais"
+    },
+    {
+      "question": "Au Québec, que signifie « être tanné » ?",
+      "options": [
+        "En avoir assez",
+        "Être bronzé",
+        "Être heureux",
+        "Être surpris"
+      ],
+      "answer": "En avoir assez"
+    },
+    {
+      "question": "Les lettres que j’ai _____ venaient du gouvernement.",
+      "options": [
+        "reçues",
+        "reçu",
+        "reçus",
+        "recevoir"
+      ],
+      "answer": "reçues"
+    },
+    {
+      "question": "Il a neigé toute la nuit, _____ les routes sont glissantes.",
+      "options": [
+        "par conséquent",
+        "pourtant",
+        "malgré",
+        "quoique"
+      ],
+      "answer": "par conséquent"
+    },
+    {
+      "question": "Que signifie « Tirer la pipe » au Québec ?",
+      "options": [
+        "Plaisanter / taquiner",
+        "Fumer",
+        "Travailler dur",
+        "Partir vite"
+      ],
+      "answer": "Plaisanter / taquiner"
+    },
+    {
+      "question": "Tu veux du sirop d’érable ? Oui, j’_____ veux bien.",
+      "options": [
+        "en",
+        "y",
+        "le",
+        "lui"
+      ],
+      "answer": "en"
+    },
+    {
+      "question": "Quel diplôme obtient-on au Cégep au Québec ?",
+      "options": [
+        "Un DEC",
+        "Un BAC",
+        "Un Brevet",
+        "Un CAP"
+      ],
+      "answer": "Un DEC"
+    },
+    {
+      "question": "Bien qu’il _____ malade, il a assisté à la réunion.",
+      "options": [
+        "soit",
+        "est",
+        "sera",
+        "était"
+      ],
+      "answer": "soit"
+    },
+    {
+      "question": "Nous partirons _____ dépit du mauvais temps.",
+      "options": [
+        "en",
+        "au",
+        "par",
+        "à"
+      ],
+      "answer": "en"
+    },
+    {
+      "question": "Que signifie « C’est de valeur » au Québec ?",
+      "options": [
+        "C’est dommage",
+        "C’est précieux",
+        "C’est gratuit",
+        "C’est inutile"
+      ],
+      "answer": "C’est dommage"
+    },
+    {
+      "question": "Avant que vous ne _____, signez le registre.",
+      "options": [
+        "partiez",
+        "partez",
+        "partirez",
+        "êtes partis"
+      ],
+      "answer": "partiez"
+    },
+    {
+      "question": "C’est une situation à _____ je n’avais jamais pensé.",
+      "options": [
+        "laquelle",
+        "qui",
+        "quoi",
+        "dont"
+      ],
+      "answer": "laquelle"
+    },
+    {
+      "question": "Si j’avais su, je _____ plus tôt.",
+      "options": [
+        "serais parti",
+        "suis parti",
+        "partirais",
+        "étais parti"
+      ],
+      "answer": "serais parti"
+    },
+    {
+      "question": "Je doute fort qu’ils _____ obtenir ce permis à temps.",
+      "options": [
+        "puissent",
+        "peuvent",
+        "pourront",
+        "pouvaient"
+      ],
+      "answer": "puissent"
+    },
+    {
+      "question": "Il a été embauché _____ ses compétences bilingues.",
+      "options": [
+        "grâce à",
+        "à cause de",
+        "faute de",
+        "malgré"
+      ],
+      "answer": "grâce à"
+    },
+    {
+      "question": "Que signifie « Mettre l’épaule à la roue » ?",
+      "options": [
+        "Contribuer à un effort collectif",
+        "Réparer une auto",
+        "Abandonner",
+        "Prendre congé"
+      ],
+      "answer": "Contribuer à un effort collectif"
+    },
+    {
+      "question": "Quoique cette réforme _____ complexe, elle est nécessaire.",
+      "options": [
+        "paraisse",
+        "paraît",
+        "paraîtra",
+        "paraissait"
+      ],
+      "answer": "paraisse"
+    },
+    {
+      "question": "Dès que nous _____ les résultats, nous vous contacterons.",
+      "options": [
+        "aurons reçu",
+        "recevions",
+        "recevrions",
+        "avons reçu"
+      ],
+      "answer": "aurons reçu"
+    },
+    {
+      "question": "Au travail au Québec, que signifie « faire un suivi » ?",
+      "options": [
+        "Vérifier l’avancement d’un dossier",
+        "Suivre quelqu’un",
+        "Démissionner",
+        "Changer de poste"
+      ],
+      "answer": "Vérifier l’avancement d’un dossier"
+    },
+    {
+      "question": "Elle s’est _____ les mains avant le repas.",
+      "options": [
+        "lavé",
+        "lavée",
+        "lavés",
+        "lavées"
+      ],
+      "answer": "lavé"
+    },
+    {
+      "question": "Nous accepterons votre dossier _____ vous fournissiez une preuve.",
+      "options": [
+        "pourvu que",
+        "bien que",
+        "sans que",
+        "de peur que"
+      ],
+      "answer": "pourvu que"
+    },
+    {
+      "question": "Ce projet, _____ tout le monde parlait, est approuvé.",
+      "options": [
+        "dont",
+        "duquel",
+        "auquel",
+        "que"
+      ],
+      "answer": "dont"
+    }
+  ],
+  "modules": [
+    {
+      "id": "B1",
+      "title": "Module 1 : Niveau B1 - Vie quotidienne au Québec",
+      "audio_text": "Bonjour ! Bienvenue à Montréal. Aujourd’hui, il fait frette mais le soleil brille. N’oublie pas ta tuque avant de sortir.",
+      "questions": [
+        {
+          "question": "D’après l’audio, quel temps fait-il ?",
+          "options": [
+            "Il fait très froid",
+            "Il pleut beaucoup",
+            "Il fait très chaud"
+          ],
+          "answer": "Il fait très froid"
+        },
+        {
+          "question": "Que faut-il mettre avant de sortir ?",
+          "options": [
+            "Un bonnet (une tuque)",
+            "Des lunettes de soleil",
+            "Un parapluie"
+          ],
+          "answer": "Un bonnet (une tuque)"
+        }
+      ]
+    },
+    {
+      "id": "B2",
+      "title": "Module 2 : Niveau B2 - Milieu professionnel et société",
+      "audio_text": "Dans le cadre de notre réunion hebdomadaire, il est primordial que nous abordions la pénurie de main-d’œuvre dans le secteur des technologies au Québec.",
+      "questions": [
+        {
+          "question": "Quel est le sujet principal de la réunion ?",
+          "options": [
+            "Le manque de travailleurs en technologie",
+            "Les vacances d’été",
+            "La construction d’un pont"
+          ],
+          "answer": "Le manque de travailleurs en technologie"
+        },
+        {
+          "question": "Quelle est la fréquence de cette réunion ?",
+          "options": [
+            "Chaque semaine",
+            "Chaque mois",
+            "Chaque année"
+          ],
+          "answer": "Chaque semaine"
+        }
+      ]
+    }
+  ],
+  "final_exam": [
+    {
+      "question": "Il faut que tu _____ tes démarches d’immigration avant l’automne.",
+      "options": [
+        "fasses",
+        "fais",
+        "feras",
+        "ferais"
+      ],
+      "answer": "fasses"
+    },
+    {
+      "question": "Au Québec, un « dépanneur » est :",
+      "options": [
+        "Une petite épicerie de quartier",
+        "Un mécanicien uniquement",
+        "Un ordinateur portable"
+      ],
+      "answer": "Une petite épicerie de quartier"
+    },
+    {
+      "question": "Je cherche un appartement _____ près d’une station de métro.",
+      "options": [
+        "qui soit",
+        "qui est",
+        "qu’il soit",
+        "qu’il est"
+      ],
+      "answer": "qui soit"
+    }
+  ]
+}
