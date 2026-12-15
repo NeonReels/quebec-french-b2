@@ -1,6 +1,8 @@
 import sqlite3
 import json
 import random
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 def build_database():
     conn = sqlite3.connect("quebec_b1.db")
@@ -16,20 +18,28 @@ def build_database():
             audio_text TEXT,
             question TEXT,
             options TEXT,
-            answer TEXT
+            answer TEXT,
+            explanation TEXT
         )
     """)
 
-    c.execute("DROP TABLE IF EXISTS user_progress")
-    c.execute("""
-        CREATE TABLE user_progress (
-            user_id TEXT PRIMARY KEY,
+    today_qc = datetime.now(ZoneInfo("America/Toronto")).strftime("%Y-%m-%d")
+
+    c.execute(f"""
+        CREATE TABLE IF NOT EXISTS users (
+            email TEXT PRIMARY KEY,
+            full_name TEXT,
+            password_hash TEXT,
             placement_done INTEGER DEFAULT 0,
             access_blocked INTEGER DEFAULT 0,
             b1_lesson INTEGER DEFAULT 1,
             b2_unlocked INTEGER DEFAULT 0,
             b2_lesson INTEGER DEFAULT 1,
-            final_unlocked INTEGER DEFAULT 0
+            final_unlocked INTEGER DEFAULT 0,
+            syrup_liters REAL DEFAULT 0.0,
+            total_earned REAL DEFAULT 0.0,
+            maple_leaves INTEGER DEFAULT 5,
+            last_leaf_date TEXT DEFAULT '{today_qc}'
         )
     """)
 
@@ -52,96 +62,69 @@ def build_database():
     ]
 
     b1_vocab = [
-        ("un char", "une voiture", ["un vélo", "un autobus", "un train"]),
-        ("une tuque", "un bonnet d'hiver", ["des gants", "un manteau", "une écharpe"]),
-        ("il mouille", "il pleut", ["il neige", "il fait soleil", "il vente"]),
-        ("il fait frette", "il fait très froid", ["il fait chaud", "il fait doux", "il y a du brouillard"]),
-        ("magasiner", "faire du shopping", ["lire un journal", "cuisiner", "nettoyer"]),
-        ("un dépanneur", "une petite épicerie de quartier", ["un garagiste", "un ordinateur", "un policier"]),
-        ("jaser", "bavarder amicalement", ["crier", "chanter", "mentir"]),
-        ("être tanné", "en avoir assez", ["être bronzé", "être ravi", "être surpris"]),
-        ("c'est plate", "c'est ennuyeux ou dommage", ["c'est drôle", "c'est délicieux", "c'est cher"]),
-        ("avoir hâte", "attendre avec impatience", ["être en retard", "avoir peur", "être fatigué"])
+        ("un char", "une voiture", ["un vélo", "un autobus", "un train"], "Au Québec, « un char » est le terme courant pour désigner une automobile."),
+        ("une tuque", "un bonnet d'hiver", ["des gants", "un manteau", "une écharpe"], "« Une tuque » désigne un bonnet en laine porté durant l'hiver québécois."),
+        ("il mouille", "il pleut", ["il neige", "il fait soleil", "il vente"], "Le verbe « mouiller » utilisé impersonnellement signifie qu'il pleut."),
+        ("il fait frette", "il fait très froid", ["il fait chaud", "il fait doux", "il y a du brouillard"], "« Frette » est un québécisme qui exprime un froid intense et glacial."),
+        ("magasiner", "faire du shopping", ["lire un journal", "cuisiner", "nettoyer"], "« Magasiner » est l'équivalent québécois standard de « faire les boutiques / du shopping »."),
+        ("un dépanneur", "une petite épicerie de quartier", ["un garagiste", "un ordinateur", "un policier"], "Un « dépanneur » est un commerce de proximité ouvert tard pour les achats essentiels."),
+        ("jaser", "bavarder amicalement", ["crier", "chanter", "mentir"], "« Jaser » signifie discuter de manière détendue et amicale."),
+        ("être tanné", "en avoir assez", ["être bronzé", "être ravi", "être surpris"], "« Être tanné » exprime la lassitude ou l'agacement face à une situation."),
+        ("c'est plate", "c'est ennuyeux ou dommage", ["c'est drôle", "c'est délicieux", "c'est cher"], "Prononcé avec un « a » long, « plate » signifie ennuyeux ou décevant."),
+        ("avoir hâte", "attendre avec impatience", ["être en retard", "avoir peur", "être fatigué"], "« Avoir hâte de/à » exprime l'impatience positive avant un événement.")
     ]
 
     b2_vocab = [
-        ("faire un suivi", "vérifier l'avancement d'un dossier", ["quitter son emploi", "changer de ville", "suivre quelqu'un"]),
-        ("mettre l'épaule à la roue", "contribuer activement à un effort collectif", ["réparer un véhicule", "abandonner un projet", "prendre congé"]),
-        ("la pénurie de main-d'œuvre", "le manque de travailleurs qualifiés", ["le surplus de marchandises", "la hausse des impôts", "la fermeture des écoles"]),
-        ("un bail résidentiel", "un contrat de location de logement", ["un permis de conduire", "une facture d'électricité", "un diplôme universitaire"]),
-        ("être à même de", "être capable ou en mesure de", ["être sur le point de partir", "être opposé à une idée", "être surpris par une nouvelle"]),
-        ("en dépit de", "malgré", ["grâce à", "à cause de", "en vue de"]),
-        ("le télétravail hybride", "l'alternance entre bureau et domicile", ["le travail de nuit uniquement", "un stage non rémunéré", "un congé maladie"]),
-        ("la francisation", "l'apprentissage et l'intégration en français", ["la traduction juridique", "l'exportation commerciale", "la réforme fiscale"]),
-        ("un antécédent professionnel", "une expérience de travail passée", ["un casier judiciaire", "un projet futur", "un diplôme étranger"]),
-        ("palier à un manque", "compenser une insuffisance", ["aggraver une situation", "ignorer un problème", "reporter une décision"])
-    ]
-
-    b1_dialogues = [
-        ("Bonjour ! J'aimerais prendre rendez-vous avec un conseiller pour mon dossier.", "Que répondez-vous à l'agent au téléphone ?", "Bien sûr, avez-vous votre numéro de référence en main ?", ["Non, le magasin est fermé ce dimanche.", "Voici la facture pour la réparation.", "Il faut mettre votre tuque."]),
-        ("Excusez-moi, est-ce que cet autobus va jusqu'à la station Berri-UQAM ?", "Quelle est la bonne réponse d'un passager ?", "Oui, mais vous devez faire une correspondance à la prochaine station.", ["Non, je n'aime pas le sirop d'érable.", "Il fait vraiment frette aujourd'hui.", "J'ai acheté mon billet hier."]),
-        ("Attention sur les routes ce matin, il y a du verglas partout.", "Quelle précaution devez-vous prendre ?", "Il faut partir plus tôt et conduire avec prudence.", ["Il est conseillé de sortir en sandales.", "Les trains sont gratuits.", "La piscine extérieure est ouverte."])
-    ]
-
-    b2_dialogues = [
-        ("Dans le cadre de la restructuration de notre service, il est primordial que nous optimisions nos délais de traitement.", "En réunion de direction au Québec, quelle intervention est la plus pertinente ?", "Tout à fait, nous devrions automatiser le suivi des dossiers prioritaires dès ce trimestre.", ["C'est ben plate, je préfère rentrer chez moi.", "Mon char est stationné devant l'édifice.", "Je vais magasiner après le travail."]),
-        ("Bien que votre candidature présente d'excellents atouts techniques, le poste exige une maîtrise avancée du français écrit.", "Comment répondez-vous lors de cette entrevue B2 ?", "J'en suis pleinement conscient et j'ai déjà rédigé plusieurs rapports administratifs en français.", ["Je n'ai pas hâte de commencer.", "C'est de valeur, mais il mouille dehors.", "J'ai acheté un café au dépanneur."]),
-        ("Le conseil municipal débattra demain de la densification urbaine et du financement du transport collectif.", "Quel est l'enjeu principal évoqué dans ce reportage radio québécois ?", "L'équilibre entre le développement immobilier et l'accessibilité des transports en commun.", ["La fermeture définitive des parcs nationaux.", "L'interdiction des voitures électriques.", "La baisse du prix de l'essence."])
+        ("faire un suivi", "vérifier l'avancement d'un dossier", ["quitter son emploi", "changer de ville", "suivre quelqu'un"], "En milieu professionnel québécois, « faire un suivi » désigne le contrôle de l'évolution d'une demande."),
+        ("mettre l'épaule à la roue", "contribuer activement à un effort collectif", ["réparer un véhicule", "abandonner un projet", "prendre congé"], "Cette expression idiomatique signifie s'engager concrètement pour faire avancer un projet commun."),
+        ("la pénurie de main-d'œuvre", "le manque de travailleurs qualifiés", ["le surplus de marchandises", "la hausse des impôts", "la fermeture des écoles"], "Terme économique désignant l'insuffisance de candidats disponibles sur le marché du travail."),
+        ("un bail résidentiel", "un contrat de location de logement", ["un permis de conduire", "une facture d'électricité", "un diplôme universitaire"], "Au Québec, le « bail » est le contrat officiel encadré par le Tribunal administratif du logement (TAL)."),
+        ("être à même de", "être capable ou en mesure de", ["être sur le point de partir", "être opposé à une idée", "être surpris par une nouvelle"], "Locution soutenue de niveau B2 signifiant « avoir la capacité ou les compétences pour »."),
+        ("en dépit de", "malgré", ["grâce à", "à cause de", "en vue de"], "Préposition formelle exprimant la concession, synonyme de « malgré »."),
+        ("le télétravail hybride", "l'alternance entre bureau et domicile", ["le travail de nuit uniquement", "un stage non rémunéré", "un congé maladie"], "Organisation du travail combinant présence au bureau et travail à distance."),
+        ("la francisation", "l'apprentissage et l'intégration en français", ["la traduction juridique", "l'exportation commerciale", "la réforme fiscale"], "Programme officiel du gouvernement du Québec destiné aux nouveaux arrivants."),
+        ("un antécédent professionnel", "une expérience de travail passée", ["un casier judiciaire", "un projet futur", "un diplôme étranger"], "Désigne l'historique des emplois et responsabilités exercés par un candidat."),
+        ("pallier un manque", "compenser une insuffisance", ["aggraver une situation", "ignorer un problème", "reporter une décision"], "Verbe transitif direct (sans « à ») signifiant remédier à une lacune.")
     ]
 
     connectors = [
-        ("Bien qu'", "soit", "est", "sera", "était"),
-        ("Il faut qu'", "fasse", "fait", "fera", "faisait"),
-        ("Pourvu qu'", "prenne", "prend", "prendra", "prenait"),
-        ("Avant qu'", "ait", "a", "aura", "avait"),
-        ("Je doute qu'", "soit", "est", "sera", "était")
+        ("Bien qu'", "soit", "est", "sera", "était", "La locution conjonctive « bien que » exprime la concession et exige toujours le mode subjonctif."),
+        ("Il faut qu'", "fasse", "fait", "fera", "faisait", "La tournure impersonnelle « il faut que » exprime l'obligation et régit le subjonctif."),
+        ("Pourvu qu'", "prenne", "prend", "prendra", "prenait", "« Pourvu que » introduit une condition indispensable et se construit avec le subjonctif."),
+        ("Avant qu'", "ait", "a", "aura", "avait", "« Avant que » exprime l'antériorité et demande obligatoirement le subjonctif."),
+        ("Je doute qu'", "soit", "est", "sera", "était", "Le verbe « douter que » exprime l'incertitude, ce qui déclenche l'emploi du subjonctif.")
     ]
 
-    for level_name, vocab_list, diag_list in [("B1", b1_vocab, b1_dialogues), ("B2", b2_vocab, b2_dialogues)]:
-        records = []
-        for tier in range(1, 21):
-            for i in range(5000):
-                subj = subjects[i % len(subjects)]
-                ctx = qc_contexts[(i + tier) % len(qc_contexts)]
-                mode = (i + tier) % 4
+    placement_records = []
+    all_vocab = b1_vocab + b2_vocab
+    for i in range(1000):
+        subj = subjects[i % len(subjects)]
+        ctx = qc_contexts[i % len(qc_contexts)]
+        kind = i % 3
+        if kind == 0:
+            w, mean, dist, exp = all_vocab[i % len(all_vocab)]
+            q_txt = f"Dans un contexte situé {ctx}, que signifie l'expression « {w} » ?"
+            opts = [mean] + dist
+            random.shuffle(opts)
+            placement_records.append(("PLACEMENT", 1, "vocab", "", q_txt, json.dumps(opts, ensure_ascii=False), mean, exp))
+        elif kind == 1:
+            conn_w, _, _, _, _, exp = connectors[i % len(connectors)]
+            q_txt = f"Choisissez la forme verbale correcte : {conn_w}{subj[0].lower()} _____ ce dossier {ctx}."
+            ans = subj[7] if conn_w == "Avant qu'" else (subj[5] if conn_w == "Pourvu qu'" else (subj[8] if conn_w == "Il faut qu'" else subj[6]))
+            opts = [ans, subj[1], subj[2], subj[3]]
+            random.shuffle(opts)
+            placement_records.append(("PLACEMENT", 2, "grammar", "", q_txt, json.dumps(opts, ensure_ascii=False), ans, f"{exp} Ici, avec le sujet « {subj[0]} », la forme correcte est « {ans} »."))
+        else:
+            q_txt = f"Complétez logiquement : Hier, {subj[0].lower()} _____ une rencontre importante {ctx}."
+            ans = f"{subj[1]} fait"
+            opts = [ans, f"{subj[2]} fait", f"{subj[3]}ra", f"{subj[4]} faire"]
+            random.shuffle(opts)
+            placement_records.append(("PLACEMENT", 1, "grammar", "", q_txt, json.dumps(opts, ensure_ascii=False), ans, f"L'indicateur « Hier » impose le passé composé. Le verbe « faire » se conjugue avec l'auxiliaire « avoir » : « {ans} »."))
 
-                if mode == 0:
-                    word, meaning, distractors = vocab_list[(i + tier) % len(vocab_list)]
-                    q_text = f"[{level_name} · Palier {tier}] Que signifie « {word} » dans un contexte situé {ctx} (réf. #{i+1}) ?"
-                    opts = [meaning] + distractors
-                    random.shuffle(opts)
-                    records.append((level_name, tier, "vocab", "", q_text, json.dumps(opts, ensure_ascii=False), meaning))
-                elif mode == 1:
-                    conn_w, _, _, _, _ = connectors[(i + tier) % len(connectors)]
-                    q_text = f"[{level_name} · Palier {tier}] Complétez avec le mode approprié : {conn_w}{subj[0].lower()} _____ cette démarche {ctx} (cas #{i+1})."
-                    ans = subj[7] if conn_w == "Avant qu'" else (subj[5] if conn_w == "Pourvu qu'" else (subj[8] if conn_w == "Il faut qu'" else subj[6]))
-                    opts = [ans, subj[1], subj[2], subj[3]]
-                    random.shuffle(opts)
-                    records.append((level_name, tier, "grammar", "", q_text, json.dumps(opts, ensure_ascii=False), ans))
-                elif mode == 2:
-                    line1, prompt_q, right_r, wrong_r = diag_list[(i + tier) % len(diag_list)]
-                    q_text = f"[{level_name} · Dialogue {ctx}] « {line1} » — {prompt_q} (#{i+1})"
-                    opts = [right_r] + wrong_r
-                    random.shuffle(opts)
-                    records.append((level_name, tier, "dialogue", "", q_text, json.dumps(opts, ensure_ascii=False), right_r))
-                else:
-                    line1, prompt_q, right_r, wrong_r = diag_list[(i + tier + 1) % len(diag_list)]
-                    audio_script = f"Contexte {ctx}. {line1}"
-                    q_text = f"[{level_name} · Écoute Québec] Écoutez l'extrait et répondez : {prompt_q} (#{i+1})"
-                    opts = [right_r] + wrong_r
-                    random.shuffle(opts)
-                    records.append((level_name, tier, "audio", audio_script, q_text, json.dumps(opts, ensure_ascii=False), right_r))
+    c.executemany("INSERT INTO questions (level, tier, q_type, audio_text, question, options, answer, explanation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", placement_records)
 
-        c.executemany(
-            "INSERT INTO questions (level, tier, q_type, audio_text, question, options, answer) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            records
-        )
-        conn.commit()
-        print(f"Niveau {level_name} généré : 100 000 questions.")
-
-    total = c.execute("SELECT COUNT(*) FROM questions").fetchone()[0]
-    conn.close()
-    print(f"SUCCES TOTAL : {total} questions uniques prêtes dans quebec_b1.db !")
-
-if __name__ == "__main__":
-    build_database()
+    b1_diag = [
+        ("Bonjour ! J'aimerais prendre rendez-vous avec un conseiller.", "Que répondez-vous au téléphone ?", "Bien sûr, avez-vous votre numéro de référence ?", ["Le magasin est fermé.", "Voici la facture du char.", "Mettez votre tuque."], "Dans un accueil téléphonique formel, on demande d'abord le numéro de dossier pour identifier le demandeur."),
+        ("Excusez-moi, cet autobus va-t-il à Berri-UQAM ?", "Quelle est la bonne réponse ?", "Oui, avec une correspondance à la prochaine station.", ["Il fait frette aujourd'hui.", "J'ai acheté du sirop.", "Le dépanneur est ouvert."], "Berri-UQAM est la station centrale du métro de Montréal ; une correspondance (transfert) est souvent nécessaire.")
+    ]
+    b2_diag = [
