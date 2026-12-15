@@ -4,6 +4,10 @@ import json
 import time
 from io import BytesIO
 from gtts import gTTS
+import os
+if not os.path.exists("quebec_b1.db"):
+    import generate_db
+    generate_db.build_database()
 
 st.set_page_config(page_title="TEFAQ / TCF Québec B2 🍁", page_icon="🍁", layout="centered")
 
