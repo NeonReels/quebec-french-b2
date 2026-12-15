@@ -128,3 +128,46 @@ def build_database():
         ("Excusez-moi, cet autobus va-t-il à Berri-UQAM ?", "Quelle est la bonne réponse ?", "Oui, avec une correspondance à la prochaine station.", ["Il fait frette aujourd'hui.", "J'ai acheté du sirop.", "Le dépanneur est ouvert."], "Berri-UQAM est la station centrale du métro de Montréal ; une correspondance (transfert) est souvent nécessaire.")
     ]
     b2_diag = [
+                ("Il est primordial que nous optimisions nos délais de traitement.", "En réunion au Québec, que proposez-vous ?", "Nous devrions automatiser le suivi des dossiers dès ce trimestre.", ["C'est ben plate.", "Mon char est dehors.", "Je vais magasiner."], "Le registre professionnel (B2) exige une proposition structurée utilisant le conditionnel de suggestion (« nous devrions »)."),
+        ("Le poste exige une maîtrise avancée du français écrit.", "Comment répondez-vous en entrevue B2 ?", "J'ai déjà rédigé plusieurs rapports administratifs en français.", ["C'est de valeur.", "Il mouille beaucoup.", "J'ai acheté un café."], "En entrevue d'embauche, il faut justifier sa compétence par une expérience concrète et pertinente.")
+    ]
+
+    for level_name, vocab_list, diag_list in [("B1", b1_vocab, b1_diag), ("B2", b2_vocab, b2_diag)]:
+        records = []
+        for tier in range(1, 21):
+            for i in range(5000):
+                subj = subjects[i % len(subjects)]
+                ctx = qc_contexts[(i + tier) % len(qc_contexts)]
+                mode = (i + tier) % 4
+                if mode == 0:
+                    w, mean, dist, exp = vocab_list[(i + tier) % len(vocab_list)]
+                    q_txt = f"[{level_name} · Palier {tier}] Que signifie « {w} » {ctx} (#{i+1}) ?"
+                    opts = [mean] + dist
+                    random.shuffle(opts)
+                    records.append((level_name, tier, "vocab", "", q_txt, json.dumps(opts, ensure_ascii=False), mean, exp))
+                elif mode == 1:
+                    conn_w, _, _, _, _, exp = connectors[(i + tier) % len(connectors)]
+                    q_txt = f"[{level_name} · Palier {tier}] Complétez : {conn_w}{subj[0].lower()} _____ cette démarche {ctx} (#{i+1})."
+                    ans = subj[7] if conn_w == "Avant qu'" else (subj[5] if conn_w == "Pourvu qu'" else (subj[8] if conn_w == "Il faut qu'" else subj[6]))
+                    opts = [ans, subj[1], subj[2], subj[3]]
+                    random.shuffle(opts)
+                    records.append((level_name, tier, "grammar", "", q_txt, json.dumps(opts, ensure_ascii=False), ans, f"{exp} Avec « {subj[0]} », on utilise « {ans} »."))
+                elif mode == 2:
+                    l1, pq, rr, wr, exp = diag_list[(i + tier) % len(diag_list)]
+                    q_txt = f"[{level_name} · Dialogue {ctx}] « {l1} » — {pq} (#{i+1})"
+                    opts = [rr] + wr
+                    random.shuffle(opts)
+                    records.append((level_name, tier, "dialogue", "", q_txt, json.dumps(opts, ensure_ascii=False), rr, exp))
+                else:
+                    l1, pq, rr, wr, exp = diag_list[(i + tier + 1) % len(diag_list)]
+                    q_txt = f"[{level_name} · Écoute Québec] Écoutez et répondez : {pq} (#{i+1})"
+                    opts = [rr] + wr
+                    random.shuffle(opts)
+                    records.append((level_name, tier, "audio", f"Contexte {ctx}. {l1}", q_txt, json.dumps(opts, ensure_ascii=False), rr, exp))
+        c.executemany("INSERT INTO questions (level, tier, q_type, audio_text, question, options, answer, explanation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", records)
+        conn.commit()
+    conn.close()
+
+if __name__ == "__main__":
+    build_database()
+
