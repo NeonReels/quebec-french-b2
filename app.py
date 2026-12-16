@@ -20,9 +20,10 @@ def ensure_db():
             conn = sqlite3.connect("quebec_b1.db")
             u_cols = [r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
             q_cols = [r[1] for r in conn.execute("PRAGMA table_info(questions)").fetchall()]
-            cnt = conn.execute("SELECT COUNT(*) FROM questions WHERE level='PLACEMENT'").fetchone()[0]
+            cnt = conn.execute("SELECT COUNT(*) FROM questions WHERE level='PLACEMENT' AND tier=1").fetchone()[0]
             conn.close()
-            if "maple_leaves" not in u_cols or "explanation" not in q_cols or cnt < 1000:
+            if "maple_leaves" not in u_cols or "explanation" not in q_cols or cnt < 750:
+
                 need_build = True
         except Exception:
             need_build = True
@@ -264,12 +265,15 @@ def render_review_list(review_items):
             st.write(item["explanation"])
         st.markdown("---")
 
-if menu == "1. Test de classement (40 Q)":
+if menu == "1. Test de classement (40 Q)": 
     if st.session_state.placement_qs is None:
         conn = get_db()
-        rows = conn.execute("SELECT id, question, options, answer, explanation FROM questions WHERE level='PLACEMENT' ORDER BY RANDOM() LIMIT 40").fetchall()
+        rows_a2 = conn.execute("SELECT id, question, options, answer, explanation FROM questions WHERE level='PLACEMENT' AND tier=1 ORDER BY RANDOM() LIMIT 30").fetchall()
+        rows_b1 = conn.execute("SELECT id, question, options, answer, explanation FROM questions WHERE level='PLACEMENT' AND tier=2 ORDER BY RANDOM() LIMIT 10").fetchall()
         conn.close()
+        rows = rows_a2 + rows_b1
         st.session_state.placement_qs = [{"id": r[0], "question": r[1], "options": json.loads(r[2]), "answer": r[3], "explanation": r[4]} for r in rows]
+
 
     p_qs = st.session_state.placement_qs
     st.subheader(f"🍂 {t['welcome_placement']} (40 questions aléatoires)")
