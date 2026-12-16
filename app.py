@@ -286,3 +286,163 @@ if menu == "1. Test de classement (40 Q)":
                         "syrup_liters": earned_l, "total_earned": earned_l, "maple_leaves": 5
                     }
                 st.rerun()
+                elif menu == "🔐 Connexion / Inscription":
+    st.subheader("🍁 Compte Étudiant — Sauvegarde et Réserve de Sirop")
+    tab1, tab2 = st.tabs(["Créer un compte (Inscription)", "Se connecter (Connexion)"])
+
+    with tab1:
+        with st.form("register_form"):
+            r_name = st.text_input("Prénom et Nom complet :")
+            r_email = st.text_input("Adresse courriel (Email) :").strip().lower()
+            r_pass = st.text_input("Mot de passe :", type="password")
+            if st.form_submit_button("🍁 Créer mon compte"):
+                if not r_name or not r_email or len(r_pass) < 4:
+                    st.error("Veuillez remplir tous les champs (mot de passe de 4 caractères minimum).")
+                else:
+                    conn = get_db()
+                    exists = conn.execute("SELECT email FROM users WHERE email=?", (r_email,)).fetchone()
+                    if exists:
+                        st.error("Ce courriel est déjà utilisé.")
+                    else:
+                        gp = st.session_state.guest_placement or {"placement_done": False, "access_blocked": False, "b1_lesson": 1, "b2_unlocked": False, "b2_lesson": 1, "final_unlocked": False, "syrup_liters": 0.0, "total_earned": 0.0}
+                        conn.execute(
+                            "INSERT INTO users (email, full_name, password_hash, placement_done, access_blocked, b1_lesson, b2_unlocked, b2_lesson, final_unlocked, syrup_liters, total_earned, maple_leaves, last_leaf_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, ?)",
+                            (r_email, r_name, hash_pw(r_pass), int(gp["placement_done"]), int(gp["access_blocked"]), gp["b1_lesson"], int(gp["b2_unlocked"]), gp["b2_lesson"], int(gp["final_unlocked"]), gp.get("syrup_liters", 0.0), gp.get("total_earned", 0.0), get_qc_date())
+                        )
+                        conn.commit()
+                        st.session_state.user_email = r_email
+                        st.success(f"Bienvenue {r_name} ! Votre réserve ({gp.get('syrup_liters', 0.0):.2f} L) et vos 5 feuilles d'érable sont activées.")
+                        time.sleep(1)
+                        st.rerun()
+                    conn.close()
+
+    with tab2:
+        with st.form("login_form"):
+            l_email = st.text_input("Adresse courriel :").strip().lower()
+            l_pass = st.text_input("Mot de passe :", type="password")
+            if st.form_submit_button("🍁 Se connecter"):
+                conn = get_db()
+                row = conn.execute("SELECT password_hash FROM users WHERE email=?", (l_email,)).fetchone()
+                conn.close()
+                if row and row[0] == hash_pw(l_pass):
+                    st.session_state.user_email = l_email
+                    st.success("Connexion réussie !")
+                    time.sleep(1)
+                    st.rerun()
+                else:
+                    st.error("Courriel ou mot de passe incorrect.")
+
+elif menu in ["2. Parcours B1 (100 Leçons)", "3. Parcours B2 (100 Leçons)"]:
+    if not st.session_state.user_email:
+        st.warning("🔐 **Connexion requise :** Connectez-vous pour accéder aux leçons et utiliser vos litres de sirop.")
+    elif not prog or not prog["placement_done"] or prog["access_blocked"]:
+        st.warning(f"🔒 {t['locked_msg']}")
+    elif menu == "3. Parcours B2 (100 Leçons)" and not prog["b2_unlocked"]:
+        st.warning("🔒 Ce parcours se débloque après les 100 leçons B1 ou un score > 80% au test de classement.")
+    elif prog["maple_leaves"] <= 0:
+        st.error("🍂 **Vous avez épuisé vos 5 feuilles d'érable rouges aujourd'hui !** (5 échecs < 60%).\n\nRevenez demain (heure du Québec) : vos 5 feuilles d'érable seront automatiquement rechargées.")
+    else:
+        level = "B1" if "B1" in menu else "B2"
+        current_max = prog["b1_lesson"] if level == "B1" else prog["b2_lesson"]
+        col_lesson = "b1_lesson" if level == "B1" else "b2_lesson"
+        next_unlock_col = "b2_unlocked" if level == "B1" else "final_unlocked"
+
+        tier_now = ((current_max - 1) // 5) + 1
+        st.subheader(f"🍁 Programme intensif {level} — 100 Leçons (Palier {tier_now}/20)")
+        st.progress(min(100, current_max) / 100)
+
+        sel = st.selectbox(f"Choisissez une leçon {level} :", list(range(1, current_max + 1)), index=current_max - 1,
+                           format_func=lambda x: f"Leçon {x}/100 · Palier {((x-1)//5)+1} {'🎧 + Dialogues' if x > 5 else '(Bases)'}", key=f"sel_{level}")
+
+        k_id = f"{level}_{sel}"
+        if st.session_state.active_key != k_id or st.session_state.active_qs is None:
+            st.session_state.active_key = k_id
+            st.session_state.active_qs = fetch_questions(level, sel, 20)
+            st.session_state.lesson_review = None
+            st.session_state.used_5050 = {}
+            st.session_state.used_hint = {}
+
+        if st.session_state.lesson_review and st.session_state.lesson_review["key"] == k_id:
+            l_res = st.session_state.lesson_review
+            render_maple_syrup_bottle(l_res["pct"], f"Récolte Leçon {sel} ({level})", l_res.get("earned_l", 0.0))
+
+            if l_res["pct"] >= 80:
+                st.success(f"Bravo ! Score : {int(l_res['pct'])}% ({l_res['correct']}/20). La leçon suivante est débloquée !")
+            elif l_res["pct"] == 75 and not l_res.get("shield_used", False):
+                st.warning("Score : 75% (15/20) — Il ne manquait qu'une seule bonne réponse !")
+                if prog["syrup_liters"] >= 1.50:
+                    if st.button("🛡️ Utiliser le Bouclier de Sirop (1.50 L) pour valider cette leçon quand même"):
+                        if spend_syrup(st.session_state.user_email, 1.50):
+                            l_res["shield_used"] = True
+                            if sel == current_max and current_max < 100:
+                                update_user_progress(st.session_state.user_email, **{col_lesson: current_max + 1})
+                            elif sel == 100:
+                                update_user_progress(st.session_state.user_email, **{next_unlock_col: True})
+                            st.success("🛡️ Bouclier activé ! La leçon suivante est débloquée.")
+                            time.sleep(1.2)
+                            st.rerun()
+                else:
+                    st.info("Vous avez besoin de 1.50 L de sirop pour activer le Bouclier de pardon (75%).")
+            elif l_res["pct"] < 60:
+                rem_l = l_res.get("leaves_left", prog["maple_leaves"])
+                st.error(f"🍂 **Échec (< 60%) : Vous avez perdu 1 feuille d'érable rouge !** Feuilles restantes aujourd'hui : **{rem_l} / 5**.")
+            else:
+                st.warning(f"Score : {int(l_res['pct'])}% ({l_res['correct']}/20). Il faut au moins 80% pour avancer, mais vous conservez votre feuille d'érable (score ≥ 60%).")
+
+            if prog["maple_leaves"] > 0:
+                if st.button("➡️ Continuer / Nouvel essai avec de nouvelles questions"):
+                    st.session_state.active_qs = None
+                    st.session_state.lesson_review = None
+                    st.rerun()
+            else:
+                st.error("🍂 **Plus aucune feuille d'érable disponible pour aujourd'hui.** Revenez demain !")
+
+            render_review_list(l_res["items"])
+        else:
+            qs = st.session_state.active_qs
+            st.info(f"🍁 Feuilles d'érable : **{prog['maple_leaves']}/5** (1 feuille perdue si score < 60%) · Aides : **🎯 50/50 (0.50 L)** · **💡 Indice (0.75 L)** · **🛡️ Bouclier (1.50 L)**")
+
+            ans_map = {}
+            for idx, q in enumerate(qs):
+                q_uid = f"{k_id}_{q['id']}_{idx}"
+                st.markdown(f"**Question {idx+1} / 20**")
+                if q["type"] == "audio" and q["audio"]:
+                    st.caption("🎧 Écoutez l'extrait audio (Accent québécois) :")
+                    st.audio(generate_ca_audio(q["audio"]), format="audio/mp3")
+
+                c1, c2 = st.columns(2)
+                with c1:
+                    if q_uid not in st.session_state.used_5050:
+                        if st.button("🎯 50/50 (0.50 L)", key=f"btn50_{q_uid}"):
+                            if spend_syrup(st.session_state.user_email, 0.50):
+                                wrongs = [o for o in q["options"] if o != q["answer"]]
+                                kept_wrong = random.choice(wrongs)
+                                st.session_state.used_5050[q_uid] = [o for o in q["options"] if o in (q["answer"], kept_wrong)]
+                                st.rerun()
+                            else:
+                                st.toast("❌ Pas assez de sirop (0.50 L requis) !")
+                with c2:
+                    if q_uid not in st.session_state.used_hint:
+                        if st.button("💡 Indice (0.75 L)", key=f"btnhint_{q_uid}"):
+                            if spend_syrup(st.session_state.user_email, 0.75):
+                                st.session_state.used_hint[q_uid] = q["explanation"]
+                                st.rerun()
+                            else:
+                                st.toast("❌ Pas assez de sirop (0.75 L requis) !")
+
+                if q_uid in st.session_state.used_hint:
+                    st.info(f"💡 **Indice :** {st.session_state.used_hint[q_uid]}")
+
+                display_opts = st.session_state.used_5050.get(q_uid, q["options"])
+                ans_map[idx] = st.radio(q["question"], display_opts, index=None, key=f"rad_{q_uid}")
+                st.markdown("---")
+
+            if st.button(f"🍁 Valider la Leçon {sel} ({level})", type="primary"):
+                correct = sum(1 for idx, q in enumerate(qs) if ans_map[idx] == q["answer"])
+                pct = (correct / 20) * 100
+                earned_l = round(pct / 100.0, 2) if pct >= 80 else 0.0
+                if earned_l > 0:
+                    add_syrup(st.session_state.user_email, earned_l)
+
+                leaves_left = prog["maple_leaves"]
+
