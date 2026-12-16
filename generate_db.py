@@ -7,6 +7,8 @@ from zoneinfo import ZoneInfo
 def build_database():
     conn = sqlite3.connect("quebec_b1.db")
     c = conn.cursor()
+    c.execute("PRAGMA synchronous = OFF")
+    c.execute("PRAGMA journal_mode = MEMORY")
 
     c.execute("DROP TABLE IF EXISTS questions")
     c.execute("""
