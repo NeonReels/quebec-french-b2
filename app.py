@@ -174,21 +174,11 @@ def generate_ca_audio(text):
     tts.write_to_fp(fp)
     fp.seek(0)
     return fp
-
 defaults = {
-    "user_email": None,
-    "guest_placement": None,
-    "placement_qs": None,
-    "placement_review": None,
-    "active_qs": None,
-    "active_key": None,
-    "lesson_review": None,
-    "used_5050": {},
-    "used_hint": {},
-    "exam_step": 0,
-    "exam_start": None,
-    "exam_qs": [],
-    "exam_scores": {}
+    "user_email": None, "guest_placement": None, "placement_qs": None,
+    "placement_review": None, "active_qs": None, "active_key": None,
+    "lesson_review": None, "used_5050": {}, "used_hint": {},
+    "exam_step": 0, "exam_start": None, "exam_qs": [], "exam_scores": {}
 }
 for k, v in defaults.items():
     if k not in st.session_state:
@@ -205,4 +195,94 @@ if st.session_state.user_email and prog:
     st.sidebar.markdown(f"""
     <div class="wallet-card">
         <div style="font-weight:700; color:#7F1D1D;">👤 {prog['full_name']}</div>
-        <div style="font-size:1.15rem; margin:6px 0;" title="Feuilles d'érable restantes aujourd'hui">{leaves_visual} ({l_cnt}/5)</div>
+        <div style="font-size:1.15rem; margin:6px 0;" title="Feuilles d'érable restantes">{leaves_visual} ({l_cnt}/5)</div>
+        <div style="font-size:1.2rem; font-weight:700; color:#B45309;">🍯 Réserve : {prog['syrup_liters']:.2f} L</div>
+        <div style="font-size:0.78rem; color:#5C4033;">Total récolté : {prog['total_earned']:.2f} L</div>
+    </div>
+    """, unsafe_allow_html=True)
+    if st.sidebar.button("Se déconnecter"):
+        st.session_state.user_email = None
+        st.session_state.guest_placement = None
+        st.rerun()
+else:
+    st.sidebar.info("Mode invité (Test gratuit). Connectez-vous pour cumuler vos litres de sirop et vos 5 feuilles quotidiennes !")
+
+menu = st.sidebar.radio("Navigation", [
+    "1. Test de classement (40 Q)",
+    "🔐 Connexion / Inscription",
+    "2. Parcours B1 (100 Leçons)",
+    "3. Parcours B2 (100 Leçons)",
+    "🏆 Classement des Érablières",
+    "4. Examen Officiel TEFAQ / TCF B2"
+])
+
+def render_review_list(review_items):
+    st.markdown("### 📋 Révision détaillée de vos réponses")
+    for idx, item in enumerate(review_items):
+        is_ok = item["user_ans"] == item["correct_ans"]
+        icon = "✅" if is_ok else "❌"
+        st.markdown(f"**{idx+1}. {item['question']}**")
+        if is_ok:
+            st.markdown(f"<span style='color:#15803D;'>{icon} Votre réponse : <b>{item['user_ans']}</b></span>", unsafe_allow_html=True)
+        else:
+            u_txt = item['user_ans'] if item['user_ans'] else "Aucune réponse"
+            st.markdown(f"<span style='color:#B91C1C;'>{icon} Votre réponse : <b>{u_txt}</b></span> · <span style='color:#15803D;'>Bonne réponse : <b>{item['correct_ans']}</b></span>", unsafe_allow_html=True)
+        with st.expander("💡 Voir l'explication (Pourquoi ?)"):
+            st.write(item["explanation"])
+        st.markdown("---")
+
+if menu == "1. Test de classement (40 Q)":
+    if st.session_state.placement_qs is None:
+        conn = get_db()
+        rows = conn.execute("SELECT id, question, options, answer, explanation FROM questions WHERE level='PLACEMENT' ORDER BY RANDOM() LIMIT 40").fetchall()
+        conn.close()
+        st.session_state.placement_qs = [{"id": r[0], "question": r[1], "options": json.loads(r[2]), "answer": r[3], "explanation": r[4]} for r in rows]
+
+    p_qs = st.session_state.placement_qs
+    st.subheader(f"🍂 {t['welcome_placement']} (40 questions aléatoires)")
+
+    if st.session_state.placement_review:
+        res = st.session_state.placement_review
+        render_maple_syrup_bottle(res["score"], "Résultat du Test de classement", res["earned_l"])
+        if res["score"] < 60:
+            st.error(t["fail_msg"].format(score=int(res["score"])))
+        elif res["score"] <= 80:
+            st.success(t["b1_msg"].format(score=int(res["score"])))
+        else:
+            st.success(t["b2_msg"].format(score=int(res["score"])))
+
+        if not st.session_state.user_email and res["score"] >= 60:
+            st.warning("🔐 **Étape suivante :** Créez votre compte dans **« Connexion / Inscription »** pour sauvegarder vos litres de sirop et vos leçons !")
+
+        if st.button("🔄 Refaire un nouveau tirage de 40 questions"):
+            st.session_state.placement_qs = None
+            st.session_state.placement_review = None
+            st.rerun()
+
+        render_review_list(res["items"])
+    else:
+        with st.form("placement_form"):
+            user_answers = {}
+            for idx, q in enumerate(p_qs):
+                user_answers[idx] = st.radio(f"**{idx+1}. {q['question']}**", q["options"], index=None, key=f"pt_{q['id']}_{idx}")
+                st.markdown("---")
+            if st.form_submit_button(f"🍁 {t['submit_btn']}"):
+                correct = sum(1 for idx, q in enumerate(p_qs) if user_answers[idx] == q["answer"])
+                score = (correct / 40) * 100
+                earned_l = round(score / 100.0, 2) if score >= 60 else 0.0
+                review_items = [{"question": q["question"], "user_ans": user_answers[idx], "correct_ans": q["answer"], "explanation": q["explanation"]} for idx, q in enumerate(p_qs)]
+                st.session_state.placement_review = {"score": score, "earned_l": earned_l, "items": review_items}
+
+                if st.session_state.user_email:
+                    update_user_progress(st.session_state.user_email, placement_done=True, access_blocked=(score < 60),
+                                         b1_lesson=(100 if score > 80 else 1), b2_unlocked=(score > 80))
+                    if earned_l > 0:
+                        add_syrup(st.session_state.user_email, earned_l)
+                else:
+                    st.session_state.guest_placement = {
+                        "placement_done": True, "access_blocked": score < 60,
+                        "b1_lesson": 100 if score > 80 else 1, "b2_unlocked": score > 80,
+                        "b2_lesson": 1, "final_unlocked": False,
+                        "syrup_liters": earned_l, "total_earned": earned_l, "maple_leaves": 5
+                    }
+                st.rerun()
