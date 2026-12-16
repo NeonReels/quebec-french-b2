@@ -611,4 +611,27 @@ else:
                 st.success("🏆 Félicitations ! Vous avez réussi la simulation officielle TEFAQ / TCF Québec B2 (+5.00 L) !")
         else:
             st.warning(f"⚠️ Score entre 60% et {pass_threshold:.0f}% : aucune feuille perdue, mais vous devez atteindre {pass_threshold:.0f}% pour valider cette étape.")
+    # მწვანე / წითელი გარჩევა და გასახსნელი ახსნა-განმარტება
+    for idx, q in enumerate(st.session_state.quiz_questions):
+        qid = str(q["id"])
+        u_ans = st.session_state.quiz_answers.get(qid)
+        if u_ans == q["answer"]:
+            st.markdown(
+                f'<div class="ans-ok"><b>Q{idx+1}:</b> {q["question"]}<br>✅ Votre réponse : {u_ans}</div>',
+                unsafe_allow_html=True
+            )
+        else:
+            st.markdown(
+                f'<div class="ans-bad"><b>Q{idx+1}:</b> {q["question"]}<br>❌ Votre réponse : {u_ans} | ✅ Bonne réponse : {q["answer"]}</div>',
+                unsafe_allow_html=True
+            )
+        with st.expander(f"Voir l'explication (Q{idx+1})"):
+            st.write(q["explanation"])
+
+    if st.button("➡️ Continuer", type="primary", use_container_width=True):
+        st.session_state.quiz_questions = []
+        st.session_state.quiz_answers = {}
+        st.session_state.quiz_submitted = False
+        st.session_state.result_applied = False
+        st.rerun()
 
