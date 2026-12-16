@@ -38,19 +38,26 @@ st.set_page_config(page_title="TEFAQ / TCF Québec B2 🍁", page_icon="🍁", l
 st.markdown("""
 <style>
 @import url('https://googleapis.com');
-html, body, [class*="css"] { font-family: 'Lora', 'Georgia', serif !important; background-color: #FAF7F2; color: #2B2118; }
+.stApp, html, body, [class*="css"] { font-family: 'Lora', 'Georgia', serif !important; background-color: #F5EFE6 !important; color: #1C140D !important; }
 h1, h2, h3, .stSubheader { font-family: 'Merriweather', 'Georgia', serif !important; color: #7F1D1D !important; font-weight: 700 !important; }
-.maple-header { background: linear-gradient(135deg, #7F1D1D 0%, #9B2226 100%); color: #FAF7F2; padding: 24px 28px; border-radius: 14px; border-bottom: 5px solid #CA6702; margin-bottom: 22px; box-shadow: 0 6px 16px rgba(127, 29, 29, 0.18); }
-.maple-header h1 { color: #FAF7F2 !important; margin: 0; font-size: 1.85rem; }
-.maple-header p { color: #F3E9DC; margin: 6px 0 0 0; font-style: italic; font-size: 0.95rem; }
-div[data-testid="stForm"] { background-color: #FFFFFF; border: 1px solid #E2D6C5; border-left: 5px solid #9B2226; border-radius: 12px; padding: 24px; box-shadow: 0 4px 12px rgba(43, 33, 24, 0.06); }
-.stButton > button, div[data-testid="stFormSubmitButton"] > button { background-color: #9B2226 !important; color: #FFFFFF !important; font-family: 'Merriweather', serif !important; border: none !important; border-radius: 8px !important; padding: 8px 18px !important; font-weight: 600 !important; }
+.maple-header { background: linear-gradient(135deg, #7F1D1D 0%, #9B2226 100%); color: #FAF7F2; padding: 22px 24px; border-radius: 14px; border-bottom: 5px solid #CA6702; margin-bottom: 20px; box-shadow: 0 6px 16px rgba(127, 29, 29, 0.22); }
+.maple-header h1 { color: #FAF7F2 !important; margin: 0; font-size: 1.7rem; }
+.maple-header p { color: #FDE68A !important; margin: 6px 0 0 0; font-style: italic; font-size: 0.95rem; }
+div[data-testid="stForm"] { background-color: #FFFDF9 !important; border: 1.5px solid #D5C3AA !important; border-left: 6px solid #9B2226 !important; border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(28, 20, 13, 0.08); }
+div[data-testid="stRadio"] > label p { color: #7F1D1D !important; font-size: 1.08rem !important; font-weight: 700 !important; line-height: 1.45 !important; }
+div[data-testid="stRadio"] div[role="radiogroup"] label { background-color: #F7F1E5 !important; border: 1.5px solid #D6C5AE !important; border-radius: 9px !important; padding: 10px 14px !important; margin-bottom: 7px !important; }
+div[data-testid="stRadio"] div[role="radiogroup"] label p { color: #1A120B !important; font-size: 1.02rem !important; font-weight: 600 !important; }
+.stMarkdown p, .stText, label { color: #1C140D !important; }
+.stButton > button, div[data-testid="stFormSubmitButton"] > button { background-color: #9B2226 !important; color: #FFFFFF !important; font-family: 'Merriweather', serif !important; border: none !important; border-radius: 8px !important; padding: 10px 18px !important; font-weight: 700 !important; }
+.stButton > button p, div[data-testid="stFormSubmitButton"] > button p { color: #FFFFFF !important; }
 .stButton > button:hover, div[data-testid="stFormSubmitButton"] > button:hover { background-color: #7F1D1D !important; }
-section[data-testid="stSidebar"] { background-color: #F3ECE1 !important; border-right: 1px solid #DFD3C3; }
-.syrup-box { background: #FFFDF9; border: 2px solid #D5C3AA; border-radius: 14px; padding: 18px; text-align: center; margin: 16px 0; box-shadow: 0 4px 10px rgba(155, 34, 38, 0.08); }
-.wallet-card { background: #FFF8EB; border: 1.5px solid #D97706; border-radius: 10px; padding: 12px; margin-bottom: 14px; text-align: center; }
+section[data-testid="stSidebar"] { background-color: #EFE6D8 !important; border-right: 1.5px solid #D5C3AA; }
+section[data-testid="stSidebar"] p, section[data-testid="stSidebar"] label { color: #1C140D !important; font-weight: 600 !important; }
+.syrup-box { background: #FFFDF9 !important; border: 2px solid #C8B296 !important; border-radius: 14px; padding: 18px; text-align: center; margin: 16px 0; }
+.wallet-card { background: #FFF8EB !important; border: 2px solid #D97706 !important; border-radius: 10px; padding: 12px; margin-bottom: 14px; text-align: center; }
 </style>
 """, unsafe_allow_html=True)
+
 
 def render_maple_syrup_bottle(pct, label="Récolte de sirop d'érable", liters_gained=None):
     pct = max(0, min(100, int(pct)))
