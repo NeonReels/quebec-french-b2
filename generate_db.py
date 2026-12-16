@@ -94,34 +94,51 @@ def build_database():
         ("Avant qu'", "ait", "a", "aura", "avait", "« Avant que » exprime l'antériorité et demande obligatoirement le subjonctif."),
         ("Je doute qu'", "soit", "est", "sera", "était", "Le verbe « douter que » exprime l'incertitude, ce qui déclenche l'emploi du subjonctif.")
     ]
-
     placement_records = []
-    all_vocab = b1_vocab + b2_vocab
-    for i in range(1000):
+    a2_templates = [
+        ("Hier, {s} _____ au dépanneur {c}.", 1, " fait", "L'indicateur « Hier » demande le passé composé avec l'auxiliaire avoir."),
+        ("Demain, {s} _____ prendre l'autobus {c}.", 4, "", "Le futur proche se forme avec le verbe « aller » au présent + infinitif."),
+        ("En ce moment, {s} _____ une démarche importante {c}.", 3, "", "Le présent de l'indicatif exprime une action qui se déroule maintenant."),
+        ("Chaque hiver {c}, il faut porter _____ pour protéger sa tête.", None, "une tuque", "Au Québec, « une tuque » est le mot courant pour un bonnet d'hiver."),
+        ("Quand quelqu'un dit « il mouille » {c}, cela signifie :", None, "il pleut", "Au Québec, « il mouille » est l'expression usuelle pour dire qu'il pleut."),
+        ("Pour acheter du lait ou du pain tard le soir {c}, on va :", None, "au dépanneur", "Un « dépanneur » est une petite épicerie de quartier ouverte tard."),
+        ("Si votre ami québécois dit « j'ai hâte de te voir », il veut dire :", None, "j'attends ce moment avec impatience", "« Avoir hâte » exprime une impatience positive."),
+        ("Dans un restaurant {c}, « magasiner » signifie :", None, "faire du shopping", "Au Québec, « magasiner » veut dire faire les boutiques.")
+    ]
+    for i in range(750):
         subj = subjects[i % len(subjects)]
         ctx = qc_contexts[i % len(qc_contexts)]
-        kind = i % 3
-        if kind == 0:
-            w, mean, dist, exp = all_vocab[i % len(all_vocab)]
-            q_txt = f"Dans un contexte situé {ctx}, que signifie l'expression « {w} » ?"
+        tpl, v_idx, suffix, exp = a2_templates[i % len(a2_templates)]
+        q_txt = tpl.format(s=subj[0].lower(), c=ctx)
+        if v_idx is not None:
+            ans = f"{subj[v_idx]}{suffix}"
+            opts = [ans, f"{subj[2]} fait", f"{subj[3]}ra", f"{subj[1]} allait"]
+        else:
+            ans = suffix
+            distractors = ["un char", "il fait frette", "jaser", "c'est plate", "être tanné"]
+            opts = [ans] + [d for d in distractors if d != ans][:3]
+        random.shuffle(opts)
+        placement_records.append(("PLACEMENT", 1, "a2_b1", "", q_txt, json.dumps(opts, ensure_ascii=False), ans, exp))
+
+    for i in range(250):
+        subj = subjects[i % len(subjects)]
+        ctx = qc_contexts[i % len(qc_contexts)]
+        if i % 2 == 0:
+            w, mean, dist, exp = b2_vocab[i % len(b2_vocab)]
+            q_txt = f"[Niveau B1/B2] Dans un contexte professionnel {ctx}, que signifie « {w} » ?"
             opts = [mean] + dist
             random.shuffle(opts)
-            placement_records.append(("PLACEMENT", 1, "vocab", "", q_txt, json.dumps(opts, ensure_ascii=False), mean, exp))
-        elif kind == 1:
+            placement_records.append(("PLACEMENT", 2, "b1_b2", "", q_txt, json.dumps(opts, ensure_ascii=False), mean, exp))
+        else:
             conn_w, _, _, _, _, exp = connectors[i % len(connectors)]
-            q_txt = f"Choisissez la forme verbale correcte : {conn_w}{subj[0].lower()} _____ ce dossier {ctx}."
+            q_txt = f"[Niveau B1/B2] Choisissez le mode verbal correct : {conn_w}{subj[0].lower()} _____ ce dossier {ctx}."
             ans = subj[7] if conn_w == "Avant qu'" else (subj[5] if conn_w == "Pourvu qu'" else (subj[8] if conn_w == "Il faut qu'" else subj[6]))
             opts = [ans, subj[1], subj[2], subj[3]]
             random.shuffle(opts)
-            placement_records.append(("PLACEMENT", 2, "grammar", "", q_txt, json.dumps(opts, ensure_ascii=False), ans, f"{exp} Ici, avec le sujet « {subj[0]} », la forme correcte est « {ans} »."))
-        else:
-            q_txt = f"Complétez logiquement : Hier, {subj[0].lower()} _____ une rencontre importante {ctx}."
-            ans = f"{subj[1]} fait"
-            opts = [ans, f"{subj[2]} fait", f"{subj[3]}ra", f"{subj[4]} faire"]
-            random.shuffle(opts)
-            placement_records.append(("PLACEMENT", 1, "grammar", "", q_txt, json.dumps(opts, ensure_ascii=False), ans, f"L'indicateur « Hier » impose le passé composé. Le verbe « faire » se conjugue avec l'auxiliaire « avoir » : « {ans} »."))
+            placement_records.append(("PLACEMENT", 2, "b1_b2", "", q_txt, json.dumps(opts, ensure_ascii=False), ans, f"{exp} Avec « {subj[0]} », on emploie « {ans} »."))
 
     c.executemany("INSERT INTO questions (level, tier, q_type, audio_text, question, options, answer, explanation) VALUES (?, ?, ?, ?, ?, ?, ?, ?)", placement_records)
+
 
     b1_diag = [
         ("Bonjour ! J'aimerais prendre rendez-vous avec un conseiller.", "Que répondez-vous au téléphone ?", "Bien sûr, avez-vous votre numéro de référence ?", ["Le magasin est fermé.", "Voici la facture du char.", "Mettez votre tuque."], "Dans un accueil téléphonique formel, on demande d'abord le numéro de dossier pour identifier le demandeur."),
