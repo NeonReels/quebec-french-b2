@@ -205,7 +205,40 @@ if st.session_state.user_email and prog:
         st.session_state.guest_placement = None
         st.rerun()
 else:
-    st.sidebar.info("Mode invité (Test gratuit). Connectez-vous pour cumuler vos litres de sirop et vos 5 feuilles quotidiennes !")
+    st.sidebar.markdown("""
+    <div style="background:#FFFDF9; border:2px solid #9B2226; border-radius:14px; padding:14px; text-align:center; box-shadow:0 4px 10px rgba(127,29,29,0.08); margin-bottom:12px;">
+        <svg width="86" height="86" viewBox="0 0 100 100" xmlns="http://w3.org">
+            <!-- ყურები -->
+            <circle cx="28" cy="40" r="9" fill="#6F4E37"/>
+            <circle cx="72" cy="40" r="9" fill="#6F4E37"/>
+            <!-- თავი -->
+            <ellipse cx="50" cy="56" rx="28" ry="25" fill="#8B5A2B"/>
+            <!-- ლოყები -->
+            <ellipse cx="38" cy="64" rx="9" ry="7" fill="#D2B48C"/>
+            <ellipse cx="62" cy="64" rx="9" ry="7" fill="#D2B48C"/>
+            <!-- თვალები -->
+            <circle cx="40" cy="50" r="3.5" fill="#1E1B18"/>
+            <circle cx="60" cy="50" r="3.5" fill="#1E1B18"/>
+            <circle cx="41" cy="49" r="1.2" fill="#FFFFFF"/>
+            <circle cx="61" cy="49" r="1.2" fill="#FFFFFF"/>
+            <!-- ცხვირი და კბილები -->
+            <ellipse cx="50" cy="58" rx="5" ry="3.5" fill="#3E2723"/>
+            <rect x="46" y="65" width="3.5" height="6" rx="1" fill="#FFFFFF"/>
+            <rect x="50.5" y="65" width="3.5" height="6" rx="1" fill="#FFFFFF"/>
+            <!-- კვებეკური წითელი ქუდი (Tuque) -->
+            <path d="M24,42 C24,20 76,20 76,42 Z" fill="#9B2226"/>
+            <rect x="22" y="38" width="56" height="7" rx="3" fill="#FAF7F2" stroke="#9B2226" stroke-width="1.5"/>
+            <circle cx="50" cy="17" r="7" fill="#CA6702"/>
+        </svg>
+        <div style="font-family:'Merriweather',serif; font-weight:700; color:#7F1D1D; font-size:0.9rem; margin-top:4px;">
+            🐾 Fred la Marmotte du Québec
+        </div>
+        <div style="background:#F3E9DC; border-radius:10px; padding:10px; margin-top:8px; font-size:0.85rem; color:#2B2118; font-style:italic; border-left:3px solid #CA6702; text-align:left;">
+            « Allô ! Moi c'est Fred. Passe ton test gratuit, puis connecte-toi pour récolter ton sirop d'érable et garder tes 5 feuilles rouges chaque jour ! »
+        </div>
+    </div>
+    """, unsafe_allow_html=True)
+
 
 menu = st.sidebar.radio("Navigation", [
     "1. Test de classement (40 Q)",
