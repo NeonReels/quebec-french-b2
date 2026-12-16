@@ -1,606 +1,614 @@
 import streamlit as st
 import sqlite3
 import json
-import time
-import os
-import hashlib
 import random
+import hashlib
+import base64
+import os
+import time
+from io import BytesIO
 from datetime import datetime
 from zoneinfo import ZoneInfo
-from io import BytesIO
 from gtts import gTTS
 
-def get_qc_date():
+st.set_page_config(
+    page_title="TEFAQ / TCF Québec B2 — Fred la Marmotte",
+    page_icon="🍁",
+    layout="wide",
+    initial_sidebar_state="expanded"
+)
+
+DB_NAME = "quebec_french.db"
+
+# თუ ბაზა არ არსებობს (მაგ. Streamlit Cloud-ის პირველ ჩართვაზე), ავტომატურად ვაგენერირებთ
+if not os.path.exists(DB_NAME):
+    import generate_db
+    generate_db.main()
+
+def get_conn():
+    conn = sqlite3.connect(DB_NAME, timeout=20.0, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    return conn
+
+def hash_pw(pw: str) -> str:
+    return hashlib.sha256(pw.strip().encode("utf-8")).hexdigest()
+
+def quebec_today_str() -> str:
     return datetime.now(ZoneInfo("America/Toronto")).strftime("%Y-%m-%d")
 
-def ensure_db():
-    need_build = not os.path.exists("quebec_b1.db")
-    if not need_build:
-        try:
-            conn = sqlite3.connect("quebec_b1.db")
-            u_cols = [r[1] for r in conn.execute("PRAGMA table_info(users)").fetchall()]
-            q_cols = [r[1] for r in conn.execute("PRAGMA table_info(questions)").fetchall()]
-            cnt = conn.execute("SELECT COUNT(*) FROM questions WHERE level='PLACEMENT' AND tier=1").fetchone()[0]
-            conn.close()
-            if "maple_leaves" not in u_cols or "explanation" not in q_cols or cnt < 750:
+@st.cache_data(show_spinner=False)
+def get_audio_base64(text: str) -> str:
+    if not text:
+        return ""
+    try:
+        tts = gTTS(text=text, lang="fr", tld="ca")
+        fp = BytesIO()
+        tts.write_to_fp(fp)
+        fp.seek(0)
+        return base64.b64encode(fp.read()).decode("utf-8")
+    except Exception:
+        return ""
 
-                need_build = True
-        except Exception:
-            need_build = True
-    if need_build:
-        import generate_db
-        generate_db.build_database()
+def render_audio_player(text: str):
+    b64 = get_audio_base64(text)
+    if b64:
+        st.markdown(
+            f'<audio controls style="width:100%; height:40px; margin:8px 0;">'
+            f'<source src="data:audio/mp3;base64,{b64}" type="audio/mp3">'
+            f'</audio>',
+            unsafe_allow_html=True
+        )
 
-ensure_db()
-
-st.set_page_config(page_title="TEFAQ / TCF Québec B2 🍁", page_icon="🍁", layout="centered")
+def render_syrup_bottle(liters: float):
+    pct = min(max((liters / 10.0) * 100, 5), 100)
+    fill_h = int(110 * (pct / 100))
+    fill_y = 150 - fill_h
+    svg = f"""
+    <div style="text-align:center; padding:8px; background:#F7F1E5; border:2px solid #7F1D1D; border-radius:12px;">
+      <svg width="90" height="165" viewBox="0 0 100 170">
+        <rect x="38" y="8" width="24" height="14" rx="3" fill="#7F1D1D"/>
+        <path d="M40 22 L60 22 L65 42 L82 55 L82 152 Q82 160 72 160 L28 160 Q18 160 18 152 L18 55 L35 42 Z"
+              fill="#FFFDF9" stroke="#7F1D1D" stroke-width="3"/>
+        <clipPath id="bottleClip">
+          <path d="M21 57 L79 57 L79 151 Q79 157 71 157 L29 157 Q21 157 21 151 Z"/>
+        </clipPath>
+        <rect x="20" y="{fill_y}" width="60" height="{fill_h + 10}" fill="#D97706" clip-path="url(#bottleClip)"/>
+        <text x="50" y="108" font-size="22" text-anchor="middle">🍁</text>
+      </svg>
+      <div style="font-family:Georgia,serif; font-weight:bold; color:#7F1D1D; font-size:15px;">
+        {liters:.2f} L Sirop
+      </div>
+    </div>
+    """
+    st.markdown(svg, unsafe_allow_html=True)
 
 st.markdown("""
 <style>
-@import url('https://googleapis.com');
-.stApp, html, body, [class*="css"] { font-family: 'Lora', 'Georgia', serif !important; background-color: #F5EFE6 !important; color: #1C140D !important; }
-h1, h2, h3, .stSubheader { font-family: 'Merriweather', 'Georgia', serif !important; color: #7F1D1D !important; font-weight: 700 !important; }
-.maple-header { background: linear-gradient(135deg, #7F1D1D 0%, #9B2226 100%); color: #FAF7F2; padding: 22px 24px; border-radius: 14px; border-bottom: 5px solid #CA6702; margin-bottom: 20px; box-shadow: 0 6px 16px rgba(127, 29, 29, 0.22); }
-.maple-header h1 { color: #FAF7F2 !important; margin: 0; font-size: 1.7rem; }
-.maple-header p { color: #FDE68A !important; margin: 6px 0 0 0; font-style: italic; font-size: 0.95rem; }
-div[data-testid="stForm"] { background-color: #FFFDF9 !important; border: 1.5px solid #D5C3AA !important; border-left: 6px solid #9B2226 !important; border-radius: 12px; padding: 20px; box-shadow: 0 4px 12px rgba(28, 20, 13, 0.08); }
-div[data-testid="stRadio"] > label p { color: #7F1D1D !important; font-size: 1.08rem !important; font-weight: 700 !important; line-height: 1.45 !important; }
-div[data-testid="stRadio"] div[role="radiogroup"] label { background-color: #F7F1E5 !important; border: 1.5px solid #D6C5AE !important; border-radius: 9px !important; padding: 10px 14px !important; margin-bottom: 7px !important; }
-div[data-testid="stRadio"] div[role="radiogroup"] label p { color: #1A120B !important; font-size: 1.02rem !important; font-weight: 600 !important; }
-.stMarkdown p, .stText, label { color: #1C140D !important; }
-.stButton > button, div[data-testid="stFormSubmitButton"] > button { background-color: #9B2226 !important; color: #FFFFFF !important; font-family: 'Merriweather', serif !important; border: none !important; border-radius: 8px !important; padding: 10px 18px !important; font-weight: 700 !important; }
-.stButton > button p, div[data-testid="stFormSubmitButton"] > button p { color: #FFFFFF !important; }
-.stButton > button:hover, div[data-testid="stFormSubmitButton"] > button:hover { background-color: #7F1D1D !important; }
-section[data-testid="stSidebar"] { background-color: #EFE6D8 !important; border-right: 1.5px solid #D5C3AA; }
-section[data-testid="stSidebar"] p, section[data-testid="stSidebar"] label { color: #1C140D !important; font-weight: 600 !important; }
-.syrup-box { background: #FFFDF9 !important; border: 2px solid #C8B296 !important; border-radius: 14px; padding: 18px; text-align: center; margin: 16px 0; }
-.wallet-card { background: #FFF8EB !important; border: 2px solid #D97706 !important; border-radius: 10px; padding: 12px; margin-bottom: 14px; text-align: center; }
+    html, body, [class*="css"] { font-family: 'Georgia', 'Times New Roman', serif; }
+    .stApp { background-color: #FAF6EE; color: #2B1B17; }
+    .q-card {
+        background-color: #7F1D1D;
+        color: #FFFDF9;
+        padding: 18px 20px;
+        border-radius: 12px;
+        font-size: 1.12rem;
+        line-height: 1.5;
+        margin-bottom: 14px;
+        box-shadow: 0 3px 8px rgba(0,0,0,0.12);
+    }
+    div.stRadio > div {
+        background-color: #F7F1E5;
+        padding: 12px 16px;
+        border-radius: 10px;
+        border: 1.5px solid #D6C7B2;
+    }
+    .ans-ok { background:#DCFCE7; color:#14532D; padding:10px 14px; border-radius:8px; border-left:5px solid #16A34A; margin:6px 0; }
+    .ans-bad { background:#FEE2E2; color:#7F1D1D; padding:10px 14px; border-radius:8px; border-left:5px solid #DC2626; margin:6px 0; }
+    @media (max-width: 768px) {
+        .q-card { font-size: 1.0rem; padding: 14px; }
+    }
 </style>
 """, unsafe_allow_html=True)
-
-
-def render_maple_syrup_bottle(pct, label="Récolte de sirop d'érable", liters_gained=None):
-    pct = max(0, min(100, int(pct)))
-    fill_h = int((pct / 100.0) * 120)
-    fill_y = 185 - fill_h
-    syrup_color = "#B45309" if pct >= 80 else ("#D97706" if pct >= 60 else "#F59E0B")
-    liters_badge = f"<div style='color:#15803D; font-weight:700; margin-top:6px;'>+{liters_gained:.2f} L ajoutés à votre réserve !</div>" if (liters_gained is not None and liters_gained > 0) else ""
-    st.markdown(f"""
-    <div class="syrup-box">
-        <div style="font-family: 'Merriweather', serif; color: #7F1D1D; font-weight: 700; margin-bottom: 8px;">
-            🍁 {label} : {pct}%
-        </div>
-        <svg width="110" height="205" viewBox="0 0 110 205" xmlns="http://w3.org">
-            <defs>
-                <clipPath id="bottleClip">
-                    <path d="M43,20 L67,20 L67,45 C85,55 92,75 92,100 L92,175 C92,183 85,188 77,188 L33,188 C25,188 18,183 18,175 L18,100 C18,75 25,55 43,45 Z"/>
-                </clipPath>
-            </defs>
-            <path d="M43,20 L67,20 L67,45 C85,55 92,75 92,100 L92,175 C92,183 85,188 77,188 L33,188 C25,188 18,183 18,175 L18,100 C18,75 25,55 43,45 Z" fill="#F5EFE6" stroke="#78350F" stroke-width="3"/>
-            <rect x="15" y="{fill_y}" width="80" height="{fill_h + 10}" fill="{syrup_color}" clip-path="url(#bottleClip)"/>
-            <rect x="40" y="8" width="30" height="13" rx="3" fill="#7F1D1D"/>
-            <path d="M67,28 C82,28 84,48 67,52" fill="none" stroke="#78350F" stroke-width="4"/>
-            <rect x="30" y="95" width="50" height="52" rx="6" fill="#FAF7F2" stroke="#9B2226" stroke-width="1.5" opacity="0.92"/>
-            <text x="55" y="117" font-size="16" text-anchor="middle">🍁</text>
-            <text x="55" y="137" font-family="Georgia, serif" font-size="13" font-weight="bold" fill="#7F1D1D" text-anchor="middle">{pct}%</text>
-        </svg>
-        {liters_badge}
-    </div>
-    """, unsafe_allow_html=True)
-
-def load_json(filename):
-    with open(filename, "r", encoding="utf-8") as f:
-        return json.load(f)
-
-langs = load_json("languages.json")
-t = langs["fr"]
-
-def get_db():
-    return sqlite3.connect("quebec_b1.db")
-
-def hash_pw(pw):
-    return hashlib.sha256(pw.encode("utf-8")).hexdigest()
-
-def get_user_progress(email):
-    conn = get_db()
-    row = conn.execute("SELECT full_name, placement_done, access_blocked, b1_lesson, b2_unlocked, b2_lesson, final_unlocked, syrup_liters, total_earned, maple_leaves, last_leaf_date FROM users WHERE email=?", (email,)).fetchone()
-    if not row:
-        conn.close()
-        return None
-    leaves = row[9]
-    last_date = row[10]
-    today_qc = get_qc_date()
-    if last_date != today_qc:
-        leaves = 5
-        conn.execute("UPDATE users SET maple_leaves = 5, last_leaf_date = ? WHERE email=?", (today_qc, email))
-        conn.commit()
-    conn.close()
-    return {
-        "full_name": row[0], "placement_done": bool(row[1]), "access_blocked": bool(row[2]),
-        "b1_lesson": row[3], "b2_unlocked": bool(row[4]), "b2_lesson": row[5],
-        "final_unlocked": bool(row[6]), "syrup_liters": round(row[7], 2),
-        "total_earned": round(row[8], 2), "maple_leaves": leaves
-    }
-
-def update_user_progress(email, **kwargs):
-    if not email:
-        return
-    conn = get_db()
-    c = conn.cursor()
-    for k, v in kwargs.items():
-        val = int(v) if isinstance(v, bool) else v
-        c.execute(f"UPDATE users SET {k} = ? WHERE email=?", (val, email))
-    conn.commit()
-    conn.close()
-
-def lose_one_leaf(email):
-    if not email:
-        return 5
-    prog = get_user_progress(email)
-    new_leaves = max(0, prog["maple_leaves"] - 1)
-    conn = get_db()
-    conn.execute("UPDATE users SET maple_leaves = ?, last_leaf_date = ? WHERE email=?", (new_leaves, get_qc_date(), email))
-    conn.commit()
-    conn.close()
-    return new_leaves
-
-def add_syrup(email, liters):
-    if not email or liters <= 0:
-        return
-    conn = get_db()
-    conn.execute("UPDATE users SET syrup_liters = ROUND(syrup_liters + ?, 2), total_earned = ROUND(total_earned + ?, 2) WHERE email=?", (liters, liters, email))
-    conn.commit()
-    conn.close()
-
-def spend_syrup(email, cost):
-    prog = get_user_progress(email)
-    if not prog or prog["syrup_liters"] < cost:
-        return False
-    conn = get_db()
-    conn.execute("UPDATE users SET syrup_liters = ROUND(syrup_liters - ?, 2) WHERE email=?", (cost, email))
-    conn.commit()
-    conn.close()
-    return True
-
-def fetch_questions(level, lesson_num, limit=20, force_type=None):
-    tier = min(20, ((lesson_num - 1) // 5) + 1)
-    conn = get_db()
-    c = conn.cursor()
-    if force_type:
-        rows = c.execute("SELECT id, q_type, audio_text, question, options, answer, explanation FROM questions WHERE level = ? AND q_type = ? ORDER BY RANDOM() LIMIT ?", (level, force_type, limit)).fetchall()
-    elif lesson_num <= 5:
-        rows = c.execute("SELECT id, q_type, audio_text, question, options, answer, explanation FROM questions WHERE level = ? AND tier = ? AND q_type IN ('vocab', 'grammar') ORDER BY RANDOM() LIMIT ?", (level, tier, limit)).fetchall()
-    else:
-        rows = c.execute("SELECT id, q_type, audio_text, question, options, answer, explanation FROM questions WHERE level = ? AND tier = ? ORDER BY RANDOM() LIMIT ?", (level, tier, limit)).fetchall()
-    conn.close()
-    return [{"id": r[0], "type": r[1], "audio": r[2], "question": r[3], "options": json.loads(r[4]), "answer": r[5], "explanation": r[6]} for r in rows]
-
-@st.cache_data
-def generate_ca_audio(text):
-    tts = gTTS(text=text, lang="fr", tld="ca")
-    fp = BytesIO()
-    tts.write_to_fp(fp)
-    fp.seek(0)
-    return fp
+# --- სესიის საწყისი მდგომარეობა ---
 defaults = {
-    "user_email": None, "guest_placement": None, "placement_qs": None,
-    "placement_review": None, "active_qs": None, "active_key": None,
-    "lesson_review": None, "used_5050": {}, "used_hint": {},
-    "exam_step": 0, "exam_start": None, "exam_qs": [], "exam_scores": {}
+    "logged_in": False,
+    "username": None,
+    "pending_level": None,       # 'B1' ან 'B2' შესასვლელი გამოცდის შემდეგ
+    "pending_syrup": 1.0,
+    "placement_done": False,
+    "placement_blocked": False,
+    "quiz_questions": [],
+    "quiz_answers": {},
+    "quiz_submitted": False,
+    "quiz_mode": "PLACEMENT",    # 'PLACEMENT', 'LESSON', 'B1_EXAM', 'FINAL_EXAM'
+    "used_5050": set(),
+    "used_hint": set(),
+    "shield_active": False,
+    "exam_start_time": None
 }
 for k, v in defaults.items():
     if k not in st.session_state:
         st.session_state[k] = v
 
-st.markdown(f'<div class="maple-header"><h1>🍁 {t["app_title"]}</h1><p>Portail académique d\'immersion linguistique — Québec, Canada</p></div>', unsafe_allow_html=True)
+def load_user(username: str):
+    conn = get_conn()
+    user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    if user:
+        today = quebec_today_str()
+        if user["last_leaf_reset"] != today:
+            conn.execute(
+                "UPDATE users SET leaves_left = 5, last_leaf_reset = ? WHERE username = ?",
+                (today, username)
+            )
+            conn.commit()
+            user = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    conn.close()
+    return dict(user) if user else None
 
-prog = get_user_progress(st.session_state.user_email) if st.session_state.user_email else st.session_state.guest_placement
-
-st.sidebar.markdown("### 🍁 Espace Étudiant")
-if st.session_state.user_email and prog:
-    l_cnt = prog["maple_leaves"]
-    leaves_visual = ("🍁 " * l_cnt) + ("🍂 " * (5 - l_cnt))
-    st.sidebar.markdown(f"""
-    <div class="wallet-card">
-        <div style="font-weight:700; color:#7F1D1D;">👤 {prog['full_name']}</div>
-        <div style="font-size:1.15rem; margin:6px 0;" title="Feuilles d'érable restantes">{leaves_visual} ({l_cnt}/5)</div>
-        <div style="font-size:1.2rem; font-weight:700; color:#B45309;">🍯 Réserve : {prog['syrup_liters']:.2f} L</div>
-        <div style="font-size:0.78rem; color:#5C4033;">Total récolté : {prog['total_earned']:.2f} L</div>
-    </div>
-    """, unsafe_allow_html=True)
-    if st.sidebar.button("Se déconnecter"):
-        st.session_state.user_email = None
-        st.session_state.guest_placement = None
-        st.rerun()
-else:
-    st.sidebar.markdown("""
-    <div style="background:#FFFDF9; border:2px solid #9B2226; border-radius:14px; padding:14px; text-align:center; box-shadow:0 4px 10px rgba(127,29,29,0.08); margin-bottom:12px;">
-        <svg width="86" height="86" viewBox="0 0 100 100" xmlns="http://w3.org">
-            <!-- ყურები -->
-            <circle cx="28" cy="40" r="9" fill="#6F4E37"/>
-            <circle cx="72" cy="40" r="9" fill="#6F4E37"/>
-            <!-- თავი -->
-            <ellipse cx="50" cy="56" rx="28" ry="25" fill="#8B5A2B"/>
-            <!-- ლოყები -->
-            <ellipse cx="38" cy="64" rx="9" ry="7" fill="#D2B48C"/>
-            <ellipse cx="62" cy="64" rx="9" ry="7" fill="#D2B48C"/>
-            <!-- თვალები -->
-            <circle cx="40" cy="50" r="3.5" fill="#1E1B18"/>
-            <circle cx="60" cy="50" r="3.5" fill="#1E1B18"/>
-            <circle cx="41" cy="49" r="1.2" fill="#FFFFFF"/>
-            <circle cx="61" cy="49" r="1.2" fill="#FFFFFF"/>
-            <!-- ცხვირი და კბილები -->
-            <ellipse cx="50" cy="58" rx="5" ry="3.5" fill="#3E2723"/>
-            <rect x="46" y="65" width="3.5" height="6" rx="1" fill="#FFFFFF"/>
-            <rect x="50.5" y="65" width="3.5" height="6" rx="1" fill="#FFFFFF"/>
-            <!-- კვებეკური წითელი ქუდი (Tuque) -->
-            <path d="M24,42 C24,20 76,20 76,42 Z" fill="#9B2226"/>
-            <rect x="22" y="38" width="56" height="7" rx="3" fill="#FAF7F2" stroke="#9B2226" stroke-width="1.5"/>
-            <circle cx="50" cy="17" r="7" fill="#CA6702"/>
-        </svg>
-        <div style="font-family:'Merriweather',serif; font-weight:700; color:#7F1D1D; font-size:0.9rem; margin-top:4px;">
-            🐾 Fred la Marmotte du Québec
-        </div>
-        <div style="background:#F3E9DC; border-radius:10px; padding:10px; margin-top:8px; font-size:0.85rem; color:#2B2118; font-style:italic; border-left:3px solid #CA6702; text-align:left;">
-            « Allô ! Moi c'est Fred. Passe ton test gratuit, puis connecte-toi pour récolter ton sirop d'érable et garder tes 5 feuilles rouges chaque jour ! »
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
-
-
-menu = st.sidebar.radio("Navigation", [
-    "1. Test de classement (40 Q)",
-    "🔐 Connexion / Inscription",
-    "2. Parcours B1 (100 Leçons)",
-    "3. Parcours B2 (100 Leçons)",
-    "🏆 Classement des Érablières",
-    "4. Examen Officiel TEFAQ / TCF B2"
-])
-
-def render_review_list(review_items):
-    st.markdown("### 📋 Révision détaillée de vos réponses")
-    for idx, item in enumerate(review_items):
-        is_ok = item["user_ans"] == item["correct_ans"]
-        icon = "✅" if is_ok else "❌"
-        st.markdown(f"**{idx+1}. {item['question']}**")
-        if is_ok:
-            st.markdown(f"<span style='color:#15803D;'>{icon} Votre réponse : <b>{item['user_ans']}</b></span>", unsafe_allow_html=True)
-        else:
-            u_txt = item['user_ans'] if item['user_ans'] else "Aucune réponse"
-            st.markdown(f"<span style='color:#B91C1C;'>{icon} Votre réponse : <b>{u_txt}</b></span> · <span style='color:#15803D;'>Bonne réponse : <b>{item['correct_ans']}</b></span>", unsafe_allow_html=True)
-        with st.expander("💡 Voir l'explication (Pourquoi ?)"):
-            st.write(item["explanation"])
-        st.markdown("---")
-
-if menu == "1. Test de classement (40 Q)": 
-    if st.session_state.placement_qs is None:
-        conn = get_db()
-        rows_a2 = conn.execute("SELECT id, question, options, answer, explanation FROM questions WHERE level='PLACEMENT' AND tier=1 ORDER BY RANDOM() LIMIT 30").fetchall()
-        rows_b1 = conn.execute("SELECT id, question, options, answer, explanation FROM questions WHERE level='PLACEMENT' AND tier=2 ORDER BY RANDOM() LIMIT 10").fetchall()
+def register_user(username: str, password: str, assigned_level: str, initial_syrup: float):
+    username = username.strip()
+    if len(username) < 3 or len(password.strip()) < 4:
+        return False, "Le nom d'utilisateur (min 3) ou le mot de passe (min 4) est trop court."
+    conn = get_conn()
+    exists = conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone()
+    if exists:
         conn.close()
-        rows = rows_a2 + rows_b1
-        st.session_state.placement_qs = [{"id": r[0], "question": r[1], "options": json.loads(r[2]), "answer": r[3], "explanation": r[4]} for r in rows]
+        return False, "Ce nom d'utilisateur existe déjà. Choisissez-en un autre ou connectez-vous."
+    today = quebec_today_str()
+    conn.execute(
+        """INSERT INTO users (username, password_hash, current_level, b1_lesson, b2_lesson, b1_exam_passed, syrup_liters, leaves_left, last_leaf_reset)
+           VALUES (?, ?, ?, 1, 1, ?, ?, 5, ?)""",
+        (username, hash_pw(password), assigned_level, 1 if assigned_level == "B2" else 0, initial_syrup, today)
+    )
+    conn.commit()
+    conn.close()
+    return True, "Compte créé avec succès !"
 
+def authenticate_user(username: str, password: str):
+    conn = get_conn()
+    row = conn.execute(
+        "SELECT * FROM users WHERE username = ? AND password_hash = ?",
+        (username.strip(), hash_pw(password))
+    ).fetchone()
+    conn.close()
+    return dict(row) if row else None
 
-    p_qs = st.session_state.placement_qs
-    st.subheader(f"🍂 {t['welcome_placement']} (40 questions aléatoires)")
+def fetch_placement_questions():
+    """ირჩევს 40 უნიკალურ კითხვას: 30 PLACEMENT_A2 + 10 PLACEMENT_B1 (შაბლონის განმეორების გარეშე)."""
+    conn = get_conn()
+    a2_rows = conn.execute("SELECT * FROM questions WHERE level = 'PLACEMENT_A2' ORDER BY RANDOM() LIMIT 120").fetchall()
+    b1_rows = conn.execute("SELECT * FROM questions WHERE level = 'PLACEMENT_B1' ORDER BY RANDOM() LIMIT 60").fetchall()
+    conn.close()
 
-    if st.session_state.placement_review:
-        res = st.session_state.placement_review
-        render_maple_syrup_bottle(res["score"], "Résultat du Test de classement", res["earned_l"])
-        if res["score"] < 60:
-            st.error(t["fail_msg"].format(score=int(res["score"])))
-        elif res["score"] <= 80:
-            st.success(t["b1_msg"].format(score=int(res["score"])))
+    selected_a2 = []
+    seen_q = set()
+    for r in a2_rows:
+        if r["question"] not in seen_q:
+            seen_q.add(r["question"])
+            selected_a2.append(dict(r))
+        if len(selected_a2) == 30:
+            break
+
+    selected_b1 = []
+    for r in b1_rows:
+        if r["question"] not in seen_q:
+            seen_q.add(r["question"])
+            selected_b1.append(dict(r))
+        if len(selected_b1) == 10:
+            break
+
+    return selected_a2 + selected_b1
+
+def fetch_adaptive_questions(username: str, level: str, count: int = 20):
+    """
+    ადაპტური სწავლება (Spaced Repetition):
+    - გამორიცხავს უკვე ნანახ კითხვებს (question_id), რომ არასოდეს განმეორდეს.
+    - თემებს, სადაც 4-5+ სწორი პასუხია, ამცირებს წონას (0.15).
+    - თემებს, სადაც შეცდომებია, უზრდის წონას (до 5.0), რომ მოუხშირდეს.
+    """
+    conn = get_conn()
+    seen_ids = {
+        r["question_id"]
+        for r in conn.execute("SELECT question_id FROM user_progress WHERE username = ?", (username,)).fetchall()
+    }
+    topic_stats = conn.execute(
+        """SELECT topic, SUM(correct_count) as c_sum, SUM(wrong_count) as w_sum
+           FROM user_progress WHERE username = ? GROUP BY topic""",
+        (username,)
+    ).fetchall()
+
+    topic_weights = {}
+    for row in topic_stats:
+        c_sum = row["c_sum"] or 0
+        w_sum = row["w_sum"] or 0
+        if w_sum > c_sum:
+            topic_weights[row["topic"]] = 4.5
+        elif c_sum >= 4 and w_sum == 0:
+            topic_weights[row["topic"]] = 0.15
         else:
-            st.success(t["b2_msg"].format(score=int(res["score"])))
+            topic_weights[row["topic"]] = max(0.25, 1.0 + (w_sum * 1.5) - (c_sum * 0.2))
 
-        if not st.session_state.user_email and res["score"] >= 60:
-            st.warning("🔐 **Étape suivante :** Créez votre compte dans **« Connexion / Inscription »** pour sauvegarder vos litres de sirop et vos leçons !")
+    candidates = conn.execute(
+        "SELECT * FROM questions WHERE level = ? ORDER BY RANDOM() LIMIT 600",
+        (level,)
+    ).fetchall()
+    conn.close()
 
-        if st.button("🔄 Refaire un nouveau tirage de 40 questions"):
-            st.session_state.placement_qs = None
-            st.session_state.placement_review = None
+    unseen = [dict(r) for r in candidates if r["id"] not in seen_ids]
+    if len(unseen) < count:
+        unseen = [dict(r) for r in candidates]
+
+    weights = [topic_weights.get(q["topic"], 1.0) for q in unseen]
+    chosen = []
+    pool = list(zip(unseen, weights))
+    while pool and len(chosen) < count:
+        items, w_list = zip(*pool)
+        pick = random.choices(items, weights=w_list, k=1)[0]
+        chosen.append(pick)
+        pool = [(item, w) for item, w in pool if item["id"] != pick["id"]]
+    return chosen
+
+def record_answers(username: str, questions: list, user_answers: dict):
+    """ინახავს პასუხების ისტორიას ადაპტური სწავლებისთვის (conn.close() გარანტირებულია)."""
+    conn = get_conn()
+    now_str = datetime.now(ZoneInfo("America/Toronto")).isoformat()
+    for q in questions:
+        qid = q["id"]
+        topic = q["topic"]
+        is_ok = 1 if user_answers.get(str(qid)) == q["answer"] else 0
+        is_bad = 0 if is_ok else 1
+        existing = conn.execute(
+            "SELECT id FROM user_progress WHERE username = ? AND question_id = ?",
+            (username, qid)
+        ).fetchone()
+        if existing:
+            conn.execute(
+                """UPDATE user_progress
+                   SET correct_count = correct_count + ?, wrong_count = wrong_count + ?, last_seen = ?
+                   WHERE id = ?""",
+                (is_ok, is_bad, now_str, existing["id"])
+            )
+        else:
+            conn.execute(
+                """INSERT INTO user_progress (username, question_id, topic, correct_count, wrong_count, last_seen)
+                   VALUES (?, ?, ?, ?, ?, ?)""",
+                (username, qid, topic, is_ok, is_bad, now_str)
+            )
+    conn.commit()
+    conn.close()
+# --- მარცხენა პანელი (Fred la Marmotte + სტატუსი) ---
+with st.sidebar:
+    st.markdown("""
+    <div style="text-align:center; background:#F7F1E5; padding:12px; border-radius:14px; border:2px solid #7F1D1D; margin-bottom:10px;">
+        <div style="font-size:48px;">🦫🍁</div>
+        <h3 style="color:#7F1D1D; margin:4px 0;">Fred la Marmotte</h3>
+        <p style="font-size:13px; color:#5C4033; margin:0;">Votre guide TEFAQ / TCF Québec B2</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    if st.session_state.logged_in and st.session_state.username:
+        user = load_user(st.session_state.username)
+        if user:
+            render_syrup_bottle(user["syrup_liters"])
+            leaves_icons = "🍁 " * user["leaves_left"] + "🍂 " * (5 - user["leaves_left"])
+            st.markdown(f"**Feuilles du jour (Québec) :**<br>{leaves_icons} ({user['leaves_left']}/5)", unsafe_allow_html=True)
+            st.markdown(f"**Niveau actif :** `{user['current_level']}`")
+            if user["current_level"] == "B1":
+                st.progress(min(user["b1_lesson"] / 100.0, 1.0), text=f"Leçon B1 : {user['b1_lesson']} / 100")
+            else:
+                st.progress(min(user["b2_lesson"] / 100.0, 1.0), text=f"Leçon B2 : {user['b2_lesson']} / 100")
+
+            st.divider()
+            if st.button("🚪 Se déconnecter", use_container_width=True):
+                for key in list(defaults.keys()):
+                    st.session_state[key] = defaults[key]
+                st.rerun()
+    else:
+        render_syrup_bottle(st.session_state.pending_syrup)
+        st.info("Passez d'abord le test d'évaluation (40 questions) ou connectez-vous ci-dessous.")
+        with st.expander("🔑 Déjà inscrit ? Connexion"):
+            login_u = st.text_input("Nom d'utilisateur", key="sb_login_u")
+            login_p = st.text_input("Mot de passe", type="password", key="sb_login_p")
+            if st.button("Se connecter", key="sb_login_btn", use_container_width=True):
+                u_data = authenticate_user(login_u, login_p)
+                if u_data:
+                    st.session_state.logged_in = True
+                    st.session_state.username = u_data["username"]
+                    st.session_state.quiz_questions = []
+                    st.session_state.quiz_answers = {}
+                    st.session_state.quiz_submitted = False
+                    st.rerun()
+                else:
+                    st.error("Identifiants incorrects.")
+
+# --- 1. შესასვლელი გამოცდისა და რეგისტრაციის რეჟიმი (თუ არ არის შესული) ---
+if not st.session_state.logged_in:
+    st.title("🍁 Test de classement officiel — TEFAQ / TCF Québec")
+    st.markdown("Répondez aux **40 questions** (30 grammaire A2->B1 + 10 B1->B2) pour débloquer votre parcours personnalisé.")
+
+    if not st.session_state.quiz_questions:
+        st.session_state.quiz_questions = fetch_placement_questions()
+        st.session_state.quiz_answers = {}
+        st.session_state.quiz_submitted = False
+
+    if not st.session_state.quiz_submitted:
+        with st.form("placement_form"):
+            for idx, q in enumerate(st.session_state.quiz_questions):
+                sec_tag = "Grammaire & Vocabulaire A2→B1" if idx < 30 else "Compétences B1→B2"
+                st.markdown(f'<div class="q-card"><b>Question {idx + 1}/40</b> <small>({sec_tag})</small><br>{q["question"]}</div>', unsafe_allow_html=True)
+                opts = json.loads(q["options"])
+                choice = st.radio(
+                    f"Choisissez une réponse (Q{idx + 1})",
+                    opts,
+                    index=None,
+                    key=f"pl_q_{q['id']}",
+                    label_visibility="collapsed"
+                )
+                st.session_state.quiz_answers[str(q["id"])] = choice
+
+            submitted = st.form_submit_button("✅ Terminer le test de classement", use_container_width=True)
+            if submitted:
+                unanswered = sum(1 for q in st.session_state.quiz_questions if not st.session_state.quiz_answers.get(str(q["id"])))
+                if unanswered > 0:
+                    st.warning(f"Veuillez répondre à toutes les questions ({unanswered} restante(s)).")
+                else:
+                    st.session_state.quiz_submitted = True
+                    st.rerun()
+
+    else:
+        # ქულების დათვლა
+        correct_total = sum(
+            1 for q in st.session_state.quiz_questions
+            if st.session_state.quiz_answers.get(str(q["id"])) == q["answer"]
+        )
+        pct = (correct_total / len(st.session_state.quiz_questions)) * 100
+
+        st.subheader(f"📊 Votre score : {correct_total} / 40 ({pct:.1f}%)")
+
+        if pct < 60:
+            st.error("⛔ Score insuffisant (< 60%). L'accès aux cours B1/B2 est bloqué. Révisez les bases A2 et réessayez !")
+            if st.button("🔄 Recommencer un nouveau test de classement", use_container_width=True):
+                st.session_state.quiz_questions = fetch_placement_questions()
+                st.session_state.quiz_answers = {}
+                st.session_state.quiz_submitted = False
+                st.rerun()
+        else:
+            assigned = "B2" if pct > 80 else "B1"
+            bonus_syrup = 2.0 if assigned == "B2" else 1.0
+            st.session_state.pending_level = assigned
+            st.session_state.pending_syrup = bonus_syrup
+
+            st.success(f"🎉 Félicitations ! Vous avez débloqué le parcours **{assigned}** (+{bonus_syrup:.2f} L de sirop d'érable) !")
+            st.markdown("### 📝 Créez votre compte pour sauvegarder votre résultat et commencer :")
+
+            col1, col2 = st.columns(2)
+            with col1:
+                reg_user = st.text_input("Choisissez un nom d'utilisateur", key="reg_u_main")
+                reg_pass = st.text_input("Choisissez un mot de passe", type="password", key="reg_p_main")
+                if st.button("🚀 Créer mon compte et commencer le cours", use_container_width=True):
+                    ok, msg = register_user(reg_user, reg_pass, assigned, bonus_syrup)
+                    if ok:
+                        clean_u = reg_user.strip()
+                        record_answers(clean_u, st.session_state.quiz_questions, st.session_state.quiz_answers)
+                        st.session_state.logged_in = True
+                        st.session_state.username = clean_u
+                        st.session_state.quiz_questions = []
+                        st.session_state.quiz_answers = {}
+                        st.session_state.quiz_submitted = False
+                        st.rerun()
+                    else:
+                        st.error(msg)
+
+            with col2:
+                st.markdown("#### 🔍 Révision de vos réponses :")
+                with st.expander("Voir le corrigé détaillé des 40 questions"):
+                    for idx, q in enumerate(st.session_state.quiz_questions):
+                        u_ans = st.session_state.quiz_answers.get(str(q["id"]))
+                        if u_ans == q["answer"]:
+                            st.markdown(f'<div class="ans-ok"><b>Q{idx+1}:</b> {q["question"]}<br>✅ Votre réponse : {u_ans}</div>', unsafe_allow_html=True)
+                        else:
+                            st.markdown(f'<div class="ans-bad"><b>Q{idx+1}:</b> {q["question"]}<br>❌ Votre réponse : {u_ans} | ✅ Correct : {q["answer"]}<br><i>{q["explanation"]}</i></div>', unsafe_allow_html=True)
+    st.stop()
+# --- 2. ავტორიზებული მოსწავლის სივრცე ---
+user = load_user(st.session_state.username)
+if not user:
+    st.session_state.logged_in = False
+    st.rerun()
+
+def update_user_stats(username: str, syrup_delta: float = 0.0, leaf_delta: int = 0,
+                      next_b1: int = None, next_b2: int = None,
+                      new_level: str = None, b1_passed: int = None):
+    conn = get_conn()
+    cur_u = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
+    new_syrup = max(0.0, round((cur_u["syrup_liters"] or 0.0) + syrup_delta, 2))
+    new_leaves = max(0, min(5, (cur_u["leaves_left"] or 0) + leaf_delta))
+    b1_val = next_b1 if next_b1 is not None else cur_u["b1_lesson"]
+    b2_val = next_b2 if next_b2 is not None else cur_u["b2_lesson"]
+    lvl_val = new_level if new_level is not None else cur_u["current_level"]
+    exam_val = b1_passed if b1_passed is not None else cur_u["b1_exam_passed"]
+
+    conn.execute(
+        """UPDATE users
+           SET syrup_liters = ?, leaves_left = ?, b1_lesson = ?, b2_lesson = ?,
+               current_level = ?, b1_exam_passed = ?
+           WHERE username = ?""",
+        (new_syrup, new_leaves, b1_val, b2_val, lvl_val, exam_val, username)
+    )
+    conn.commit()
+    conn.close()
+
+# შემოწმება: ხომ არ ამოეწურა 5-ვე ფოთოლი დღეს
+if user["leaves_left"] <= 0:
+    st.error("🍂 Vous avez perdu vos 5 feuilles d'érable aujourd'hui (< 60%). Revenez demain (heure du Québec, America/Toronto) pour continuer votre apprentissage !")
+    st.stop()
+
+lvl = user["current_level"]
+lesson_num = user["b1_lesson"] if lvl == "B1" else user["b2_lesson"]
+
+# რეჟიმის განსაზღვრა: B1->B2 გადასასვლელი გამოცდა ან B2 ფინალური გამოცდა
+if lvl == "B1" and lesson_num > 100 and not user["b1_exam_passed"]:
+    active_mode = "B1_EXAM"
+    st.title("🎓 Examen officiel de passage : B1 → B2 (40 questions)")
+    st.info("Vous avez terminé les 100 leçons B1 ! Réussissez cet examen (≥ 80%) pour débloquer le parcours B2.")
+elif lvl == "B2" and lesson_num > 100:
+    active_mode = "FINAL_EXAM"
+    st.title("🏆 Simulation Officielle TEFAQ / TCF Québec B2")
+    st.info("Examen complet en 4 sections chronométrées : Compréhension orale, Compréhension écrite, Lexique/Structure et Expression.")
+else:
+    active_mode = "LESSON"
+    st.title(f"🍁 Parcours {lvl} — Leçon {lesson_num} / 100")
+
+# კითხვების ჩატვირთვა მიმდინარე სესიისთვის
+if not st.session_state.quiz_questions or st.session_state.quiz_mode != active_mode:
+    st.session_state.quiz_mode = active_mode
+    st.session_state.quiz_answers = {}
+    st.session_state.quiz_submitted = False
+    st.session_state.used_5050 = set()
+    st.session_state.used_hint = set()
+    st.session_state.shield_active = False
+    st.session_state.exam_start_time = time.time()
+
+    if active_mode == "LESSON":
+        st.session_state.quiz_questions = fetch_adaptive_questions(user["username"], lvl, count=20)
+    elif active_mode == "B1_EXAM":
+        st.session_state.quiz_questions = fetch_adaptive_questions(user["username"], "B1", count=40)
+    else:
+        q_b1 = fetch_adaptive_questions(user["username"], "B1", count=15)
+        q_b2 = fetch_adaptive_questions(user["username"], "B2", count=35)
+        st.session_state.quiz_questions = q_b1 + q_b2
+
+# ტაიმერი ფინალური გამოცდისთვის (60 წუთი = 3600 წამი)
+if active_mode == "FINAL_EXAM" and not st.session_state.quiz_submitted:
+    elapsed = int(time.time() - (st.session_state.exam_start_time or time.time()))
+    rem = max(0, 3600 - elapsed)
+    mins, secs = divmod(rem, 60)
+    st.warning(f"⏱️ Temps restant pour la simulation TEFAQ / TCF B2 : **{mins:02d}:{secs:02d}**")
+
+# სიროფის დახმარებები (მხოლოდ გაკვეთილის რეჟიმში)
+if active_mode == "LESSON" and not st.session_state.quiz_submitted:
+    c_s1, c_s2 = st.columns([2, 1])
+    with c_s1:
+        st.caption("💡 Astuce : Utilisez votre sirop d'érable pour activer le Bouclier (seuil réduit de 80% à 75%) ou des aides par question.")
+    with c_s2:
+        if st.session_state.shield_active:
+            st.success("🛡️ Bouclier 75% actif !")
+        elif st.button("🛡️ Activer Bouclier 75% (1.50 L)", use_container_width=True):
+            if user["syrup_liters"] >= 1.50:
+                update_user_stats(user["username"], syrup_delta=-1.50)
+                st.session_state.shield_active = True
+                st.rerun()
+            else:
+                st.warning("Sirop insuffisant (1.50 L requis).")
+
+# კითხვების ჩვენება
+if not st.session_state.quiz_submitted:
+    sections_b2 = [
+        (0, 12, "Section 1 : Compréhension orale (15 min)"),
+        (12, 25, "Section 2 : Compréhension écrite (20 min)"),
+        (25, 38, "Section 3 : Maîtrise des structures de la langue (15 min)"),
+        (38, 50, "Section 4 : Nuances pragmatiques et discours B2 (10 min)")
+    ]
+
+    for idx, q in enumerate(st.session_state.quiz_questions):
+        if active_mode == "FINAL_EXAM":
+            for start_i, end_i, sec_name in sections_b2:
+                if idx == start_i:
+                    st.subheader(f"📌 {sec_name}")
+
+        qid = str(q["id"])
+        st.markdown(
+            f'<div class="q-card"><b>Question {idx + 1}/{len(st.session_state.quiz_questions)}</b> '
+            f'<small>[Thème : {q["topic"]}]</small><br>{q["question"]}</div>',
+            unsafe_allow_html=True
+        )
+
+        # მე-6 გაკვეთილიდან ან ფინალურ გამოცდაზე კანადური აუდიო (gTTS tld="ca" base64)
+        show_audio = (active_mode == "LESSON" and lesson_num >= 6) or (active_mode == "FINAL_EXAM" and idx < 12)
+        if show_audio and q.get("audio_text"):
+            render_audio_player(q["audio_text"])
+
+        # 50/50 და Indice დახმარებები (გაკვეთილზე)
+        opts = json.loads(q["options"])
+        if active_mode == "LESSON":
+            h1, h2 = st.columns(2)
+            with h1:
+                if qid not in st.session_state.used_5050:
+                    if st.button(f"✂️ 50/50 (0.50 L)", key=f"b50_{qid}"):
+                        if user["syrup_liters"] >= 0.50:
+                            update_user_stats(user["username"], syrup_delta=-0.50)
+                            st.session_state.used_5050.add(qid)
+                            st.rerun()
+                        else:
+                            st.toast("Pas assez de sirop (0.50 L) !")
+            with h2:
+                if qid not in st.session_state.used_hint:
+                    if st.button(f"🔍 Indice (0.75 L)", key=f"bhint_{qid}"):
+                        if user["syrup_liters"] >= 0.75:
+                            update_user_stats(user["username"], syrup_delta=-0.75)
+                            st.session_state.used_hint.add(qid)
+                            st.rerun()
+                        else:
+                            st.toast("Pas assez de sirop (0.75 L) !")
+
+        if qid in st.session_state.used_5050:
+            wrongs = [o for o in opts if o != q["answer"]]
+            kept_wrong = wrongs[0] if wrongs else ""
+            opts = [o for o in opts if o in (q["answer"], kept_wrong)]
+
+        if qid in st.session_state.used_hint:
+            st.info(f"💡 Indice : {q['explanation']}")
+
+        choice = st.radio(
+            f"Réponse Q{idx + 1}",
+            opts,
+            index=None,
+            key=f"ans_{active_mode}_{qid}",
+            label_visibility="collapsed"
+        )
+        st.session_state.quiz_answers[qid] = choice
+
+    if st.button("📨 Valider mes réponses", type="primary", use_container_width=True):
+        missing = sum(1 for q in st.session_state.quiz_questions if not st.session_state.quiz_answers.get(str(q["id"])))
+        if missing > 0:
+            st.warning(f"Il reste {missing} question(s) sans réponse.")
+        else:
+            record_answers(user["username"], st.session_state.quiz_questions, st.session_state.quiz_answers)
+            st.session_state.quiz_submitted = True
             st.rerun()
 
-        render_review_list(res["items"])
-    else:
-        with st.form("placement_form"):
-            user_answers = {}
-            for idx, q in enumerate(p_qs):
-                user_answers[idx] = st.radio(f"**{idx+1}. {q['question']}**", q["options"], index=None, key=f"pt_{q['id']}_{idx}")
-                st.markdown("---")
-            if st.form_submit_button(f"🍁 {t['submit_btn']}"):
-                correct = sum(1 for idx, q in enumerate(p_qs) if user_answers[idx] == q["answer"])
-                score = (correct / 40) * 100
-                earned_l = round(score / 100.0, 2) if score >= 60 else 0.0
-                review_items = [{"question": q["question"], "user_ans": user_answers[idx], "correct_ans": q["answer"], "explanation": q["explanation"]} for idx, q in enumerate(p_qs)]
-                st.session_state.placement_review = {"score": score, "earned_l": earned_l, "items": review_items}
+# შედეგების შეჯამება და გარჩევა
+else:
+    total_q = len(st.session_state.quiz_questions)
+    correct_q = sum(
+        1 for q in st.session_state.quiz_questions
+        if st.session_state.quiz_answers.get(str(q["id"])) == q["answer"]
+    )
+    score_pct = (correct_q / total_q) * 100
+    pass_threshold = 75.0 if (active_mode == "LESSON" and st.session_state.shield_active) else 80.0
 
-                if st.session_state.user_email:
-                    update_user_progress(st.session_state.user_email, placement_done=True, access_blocked=(score < 60),
-                                         b1_lesson=(100 if score > 80 else 1), b2_unlocked=(score > 80))
-                    if earned_l > 0:
-                        add_syrup(st.session_state.user_email, earned_l)
+    st.subheader(f"📊 Résultat : {correct_q} / {total_q} ({score_pct:.1f}%) — Seuil requis : {pass_threshold:.0f}%")
+
+    if "result_applied" not in st.session_state or not st.session_state.result_applied:
+        st.session_state.result_applied = True
+        if score_pct < 60.0:
+            update_user_stats(user["username"], leaf_delta=-1)
+            st.error("🍂 Score inférieur à 60% : vous perdez 1 feuille d'érable rouge !")
+        elif score_pct >= pass_threshold:
+            reward = round((score_pct / 100.0) * 0.80, 2)
+            if active_mode == "LESSON":
+                if lvl == "B1":
+                    update_user_stats(user["username"], syrup_delta=reward, next_b1=lesson_num + 1)
                 else:
-                    st.session_state.guest_placement = {
-                        "placement_done": True, "access_blocked": score < 60,
-                        "b1_lesson": 100 if score > 80 else 1, "b2_unlocked": score > 80,
-                        "b2_lesson": 1, "final_unlocked": False,
-                        "syrup_liters": earned_l, "total_earned": earned_l, "maple_leaves": 5
-                    }
-                st.rerun()
-
-elif menu == "🔐 Connexion / Inscription":
-    st.subheader("🍁 Compte Étudiant — Sauvegarde et Réserve de Sirop")
-    tab1, tab2 = st.tabs(["Créer un compte (Inscription)", "Se connecter (Connexion)"])
-
-    with tab1:
-        with st.form("register_form"):
-            r_name = st.text_input("Prénom et Nom complet :")
-            r_email = st.text_input("Adresse courriel (Email) :").strip().lower()
-            r_pass = st.text_input("Mot de passe :", type="password")
-            if st.form_submit_button("🍁 Créer mon compte"):
-                if not r_name or not r_email or len(r_pass) < 4:
-                    st.error("Veuillez remplir tous les champs (mot de passe de 4 caractères minimum).")
-                else:
-                    conn = get_db()
-                    exists = conn.execute("SELECT email FROM users WHERE email=?", (r_email,)).fetchone()
-                    if exists:
-                        st.error("Ce courriel est déjà utilisé.")
-                    else:
-                        gp = st.session_state.guest_placement or {"placement_done": False, "access_blocked": False, "b1_lesson": 1, "b2_unlocked": False, "b2_lesson": 1, "final_unlocked": False, "syrup_liters": 0.0, "total_earned": 0.0}
-                        conn.execute(
-                            "INSERT INTO users (email, full_name, password_hash, placement_done, access_blocked, b1_lesson, b2_unlocked, b2_lesson, final_unlocked, syrup_liters, total_earned, maple_leaves, last_leaf_date) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 5, ?)",
-                            (r_email, r_name, hash_pw(r_pass), int(gp["placement_done"]), int(gp["access_blocked"]), gp["b1_lesson"], int(gp["b2_unlocked"]), gp["b2_lesson"], int(gp["final_unlocked"]), gp.get("syrup_liters", 0.0), gp.get("total_earned", 0.0), get_qc_date())
-                        )
-                        conn.commit()
-                        st.session_state.user_email = r_email
-                        st.success(f"Bienvenue {r_name} ! Votre réserve ({gp.get('syrup_liters', 0.0):.2f} L) et vos 5 feuilles d'érable sont activées.")
-                        time.sleep(1)
-                        st.rerun()
-                    conn.close()
-
-    with tab2:
-        with st.form("login_form"):
-            l_email = st.text_input("Adresse courriel :").strip().lower()
-            l_pass = st.text_input("Mot de passe :", type="password")
-            if st.form_submit_button("🍁 Se connecter"):
-                conn = get_db()
-                row = conn.execute("SELECT password_hash FROM users WHERE email=?", (l_email,)).fetchone()
-                conn.close()
-                if row and row[0] == hash_pw(l_pass):
-                    st.session_state.user_email = l_email
-                    st.success("Connexion réussie !")
-                    time.sleep(1)
-                    st.rerun()
-                else:
-                    st.error("Courriel ou mot de passe incorrect.")
-elif menu in ["2. Parcours B1 (100 Leçons)", "3. Parcours B2 (100 Leçons)"]:
-    if not st.session_state.user_email:
-        st.warning("🔐 **Connexion requise :** Connectez-vous pour accéder aux leçons et utiliser vos litres de sirop.")
-    elif not prog or not prog["placement_done"] or prog["access_blocked"]:
-        st.warning(f"🔒 {t['locked_msg']}")
-    elif menu == "3. Parcours B2 (100 Leçons)" and not prog["b2_unlocked"]:
-        st.warning("🔒 Ce parcours se débloque après les 100 leçons B1 ou un score > 80% au test de classement.")
-    elif prog["maple_leaves"] <= 0:
-        st.error("🍂 **Vous avez épuisé vos 5 feuilles d'érable rouges aujourd'hui !** (5 échecs < 60%).\n\nRevenez demain (heure du Québec) : vos 5 feuilles d'érable seront automatiquement rechargées.")
-    else:
-        level = "B1" if "B1" in menu else "B2"
-        current_max = prog["b1_lesson"] if level == "B1" else prog["b2_lesson"]
-        col_lesson = "b1_lesson" if level == "B1" else "b2_lesson"
-        next_unlock_col = "b2_unlocked" if level == "B1" else "final_unlocked"
-
-        tier_now = ((current_max - 1) // 5) + 1
-        st.subheader(f"🍁 Programme intensif {level} — 100 Leçons (Palier {tier_now}/20)")
-        st.progress(min(100, current_max) / 100)
-
-        sel = st.selectbox(f"Choisissez une leçon {level} :", list(range(1, current_max + 1)), index=current_max - 1,
-                           format_func=lambda x: f"Leçon {x}/100 · Palier {((x-1)//5)+1} {'🎧 + Dialogues' if x > 5 else '(Bases)'}", key=f"sel_{level}")
-
-        k_id = f"{level}_{sel}"
-        if st.session_state.active_key != k_id or st.session_state.active_qs is None:
-            st.session_state.active_key = k_id
-            st.session_state.active_qs = fetch_questions(level, sel, 20)
-            st.session_state.lesson_review = None
-            st.session_state.used_5050 = {}
-            st.session_state.used_hint = {}
-
-        if st.session_state.lesson_review and st.session_state.lesson_review["key"] == k_id:
-            l_res = st.session_state.lesson_review
-            render_maple_syrup_bottle(l_res["pct"], f"Récolte Leçon {sel} ({level})", l_res.get("earned_l", 0.0))
-
-            if l_res["pct"] >= 80:
-                st.success(f"Bravo ! Score : {int(l_res['pct'])}% ({l_res['correct']}/20). La leçon suivante est débloquée !")
-            elif l_res["pct"] == 75 and not l_res.get("shield_used", False):
-                st.warning("Score : 75% (15/20) — Il ne manquait qu'une seule bonne réponse !")
-                if prog["syrup_liters"] >= 1.50:
-                    if st.button("🛡️ Utiliser le Bouclier de Sirop (1.50 L) pour valider cette leçon quand même"):
-                        if spend_syrup(st.session_state.user_email, 1.50):
-                            l_res["shield_used"] = True
-                            if sel == current_max and current_max < 100:
-                                update_user_progress(st.session_state.user_email, **{col_lesson: current_max + 1})
-                            elif sel == 100:
-                                update_user_progress(st.session_state.user_email, **{next_unlock_col: True})
-                            st.success("🛡️ Bouclier activé ! La leçon suivante est débloquée.")
-                            time.sleep(1.2)
-                            st.rerun()
-                else:
-                    st.info("Vous avez besoin de 1.50 L de sirop pour activer le Bouclier de pardon (75%).")
-            elif l_res["pct"] < 60:
-                rem_l = l_res.get("leaves_left", prog["maple_leaves"])
-                st.error(f"🍂 **Échec (< 60%) : Vous avez perdu 1 feuille d'érable rouge !** Feuilles restantes aujourd'hui : **{rem_l} / 5**.")
-            else:
-                st.warning(f"Score : {int(l_res['pct'])}% ({l_res['correct']}/20). Il faut au moins 80% pour avancer, mais vous conservez votre feuille d'érable (score ≥ 60%).")
-
-            if prog["maple_leaves"] > 0:
-                if st.button("➡️ Continuer / Nouvel essai avec de nouvelles questions"):
-                    st.session_state.active_qs = None
-                    st.session_state.lesson_review = None
-                    st.rerun()
-            else:
-                st.error("🍂 **Plus aucune feuille d'érable disponible pour aujourd'hui.** Revenez demain !")
-
-            render_review_list(l_res["items"])
-        else:
-            qs = st.session_state.active_qs
-            st.info(f"🍁 Feuilles d'érable : **{prog['maple_leaves']}/5** (1 feuille perdue si score < 60%) · Aides : **🎯 50/50 (0.50 L)** · **💡 Indice (0.75 L)** · **🛡️ Bouclier (1.50 L)**")
-
-            ans_map = {}
-            for idx, q in enumerate(qs):
-                q_uid = f"{k_id}_{q['id']}_{idx}"
-                st.markdown(f"**Question {idx+1} / 20**")
-                if q["type"] == "audio" and q["audio"]:
-                    st.caption("🎧 Écoutez l'extrait audio (Accent québécois) :")
-                    st.audio(generate_ca_audio(q["audio"]), format="audio/mp3")
-
-                c1, c2 = st.columns(2)
-                with c1:
-                    if q_uid not in st.session_state.used_5050:
-                        if st.button("🎯 50/50 (0.50 L)", key=f"btn50_{q_uid}"):
-                            if spend_syrup(st.session_state.user_email, 0.50):
-                                wrongs = [o for o in q["options"] if o != q["answer"]]
-                                kept_wrong = random.choice(wrongs)
-                                st.session_state.used_5050[q_uid] = [o for o in q["options"] if o in (q["answer"], kept_wrong)]
-                                st.rerun()
-                            else:
-                                st.toast("❌ Pas assez de sirop (0.50 L requis) !")
-                with c2:
-                    if q_uid not in st.session_state.used_hint:
-                        if st.button("💡 Indice (0.75 L)", key=f"btnhint_{q_uid}"):
-                            if spend_syrup(st.session_state.user_email, 0.75):
-                                st.session_state.used_hint[q_uid] = q["explanation"]
-                                st.rerun()
-                            else:
-                                st.toast("❌ Pas assez de sirop (0.75 L requis) !")
-
-                if q_uid in st.session_state.used_hint:
-                    st.info(f"💡 **Indice :** {st.session_state.used_hint[q_uid]}")
-
-                display_opts = st.session_state.used_5050.get(q_uid, q["options"])
-                ans_map[idx] = st.radio(q["question"], display_opts, index=None, key=f"rad_{q_uid}")
-                st.markdown("---")
-
-            if st.button(f"🍁 Valider la Leçon {sel} ({level})", type="primary"):
-                correct = sum(1 for idx, q in enumerate(qs) if ans_map[idx] == q["answer"])
-                pct = (correct / 20) * 100
-                earned_l = round(pct / 100.0, 2) if pct >= 80 else 0.0
-                if earned_l > 0:
-                    add_syrup(st.session_state.user_email, earned_l)
-
-                leaves_left = prog["maple_leaves"]
-                if pct < 60:
-                    leaves_left = lose_one_leaf(st.session_state.user_email)
-
-                rev_items = [{"question": q["question"], "user_ans": ans_map[idx], "correct_ans": q["answer"], "explanation": q["explanation"]} for idx, q in enumerate(qs)]
-                st.session_state.lesson_review = {
-                    "key": k_id, "pct": pct, "correct": correct,
-                    "earned_l": earned_l, "leaves_left": leaves_left,
-                    "items": rev_items
-                }
-                if pct >= 80:
-                    if sel == current_max and current_max < 100:
-                        update_user_progress(st.session_state.user_email, **{col_lesson: current_max + 1})
-                    elif sel == 100:
-                        update_user_progress(st.session_state.user_email, **{next_unlock_col: True})
-                st.rerun()
-
-elif menu == "🏆 Classement des Érablières":
-    st.subheader("🏆 Classement Officiel — Récolte de Sirop d'Érable")
-    st.caption("Le classement est basé sur le volume total de sirop d'érable récolté au fil des leçons et examens.")
-    conn = get_db()
-    leaders = conn.execute("SELECT full_name, total_earned, b1_lesson, b2_unlocked, b2_lesson, final_unlocked FROM users ORDER BY total_earned DESC LIMIT 20").fetchall()
-    conn.close()
-    if not leaders:
-        st.info("Aucun étudiant inscrit pour le moment.")
-    else:
-        for rank, row in enumerate(leaders, 1):
-            medal = "🥇" if rank == 1 else ("🥈" if rank == 2 else ("🥉" if rank == 3 else f"#{rank}"))
-            lvl_tag = "🎓 Diplômé B2" if row[5] else (f"🌿 B2 · Leçon {row[4]}" if row[3] else f"🌱 B1 · Leçon {row[2]}")
-            st.markdown(f"**{medal} {row[0]}** — **`{row[1]:.2f} L`** de sirop · *{lvl_tag}*")
-            st.markdown("---")
-
-elif menu == "4. Examen Officiel TEFAQ / TCF B2":
-    if not st.session_state.user_email or not prog or not prog["final_unlocked"]:
-        st.warning("🔒 L'examen officiel se débloque après avoir validé les 100 leçons B2 sur votre compte étudiant.")
-    else:
-        st.subheader(f"🍁 Simulation Officielle TEFAQ / TCF B2 — Candidat : {prog['full_name']}")
-        step = st.session_state.exam_step
-        if step == 0:
-            st.info("Structure officielle MIFI : Compréhension orale (40 min) · Compréhension écrite (60 min) · Expression écrite (60 min) · Expression orale (15 min).")
-            if st.button("🍁 Démarrer l'Épreuve 1 : Compréhension orale (40 min)"):
-                st.session_state.exam_step = 1
-                st.session_state.exam_start = time.time()
-                st.session_state.exam_qs = fetch_questions("B2", 100, 40, force_type="audio")
-                st.rerun()
-        elif step == 1 or step == 2:
-            title_ep = "Épreuve 1 : Compréhension orale (40 min)" if step == 1 else "Épreuve 2 : Compréhension écrite (60 min)"
-            limit_sec = 40 * 60 if step == 1 else 60 * 60
-            rem = limit_sec - int(time.time() - st.session_state.exam_start)
-            mins, secs = divmod(max(0, rem), 60)
-            st.warning(f"⏱️ **{title_ep}** — Temps restant : **{mins:02d}:{secs:02d}**")
-            with st.form(f"off_ep_{step}"):
-                ep_ans = {}
-                for i, q in enumerate(st.session_state.exam_qs):
-                    st.markdown(f"**Item {i+1} / 40**")
-                    if step == 1 and q["audio"]:
-                        st.audio(generate_ca_audio(q["audio"]), format="audio/mp3")
-                    ep_ans[i] = st.radio(q["question"], q["options"], index=None, key=f"off_{step}_{i}")
-                    st.markdown("---")
-                if st.form_submit_button("🍁 Valider et passer à l'épreuve suivante"):
-                    correct = 0 if rem <= 0 else sum(1 for i, q in enumerate(st.session_state.exam_qs) if ep_ans[i] == q["answer"])
-                    st.session_state.exam_scores[f"ep_{step}"] = int(100 + (correct / 40) * 599)
-                    if step == 1:
-                        st.session_state.exam_step = 2
-                        st.session_state.exam_start = time.time()
-                        st.session_state.exam_qs = fetch_questions("B2", 100, 40, force_type="grammar")
-                    else:
-                        st.session_state.exam_step = 3
-                        st.session_state.exam_start = time.time()
-                    st.rerun()
-        elif step == 3:
-            rem = (60 * 60) - int(time.time() - st.session_state.exam_start)
-            mins, secs = divmod(max(0, rem), 60)
-            st.warning(f"⏱️ **Épreuve 3 : Expression écrite (60 min)** — Temps restant : **{mins:02d}:{secs:02d}**")
-            with st.form("off_ep_3"):
-                txt_a = st.text_area("Tâche A (60 mots min.) — Suite d'un fait divers à Montréal :", height=140)
-                txt_b = st.text_area("Tâche B (120 mots min.) — Argumentation sur le télétravail au Québec :", height=200)
-                if st.form_submit_button("🍁 Soumettre et passer à l'Expression orale"):
-                    wa, wb = len(txt_a.split()), len(txt_b.split())
-                    st.session_state.exam_scores["ep_3"] = 7 if (rem <= 0 or wa < 50 or wb < 100) else min(20, 10 + (wa >= 60)*3 + (wb >= 120)*4)
-                    st.session_state.exam_step = 4
-                    st.session_state.exam_start = time.time()
-                    st.rerun()
-        elif step == 4:
-            rem = (15 * 60) - int(time.time() - st.session_state.exam_start)
-            mins, secs = divmod(max(0, rem), 60)
-            st.warning(f"⏱️ **Épreuve 4 : Expression orale (15 min)** — Temps restant : **{mins:02d}:{secs:02d}**")
-            with st.form("off_ep_4"):
-                oral_prep = st.text_area("Transcrivez vos arguments et questions (Section A + Section B, 80 mots min.) :", height=180)
-                if st.form_submit_button("🍁 Terminer l'examen et voir mon attestation"):
-                    st.session_state.exam_scores["ep_4"] = 14 if (rem > 0 and len(oral_prep.split()) >= 70) else 8
-                    st.session_state.exam_step = 5
-                    st.rerun()
-        elif step == 5:
-            sc = st.session_state.exam_scores
-            co, ce, ee, eo = sc.get("ep_1", 0), sc.get("ep_2", 0), sc.get("ep_3", 0), sc.get("ep_4", 0)
-            passed_b2 = (co >= 400 and ce >= 400 and ee >= 10 and eo >= 10)
-            avg_pct = int(((co/699)*100 + (ce/699)*100 + (ee/20)*100 + (eo/20)*100) / 4)
-            bonus_l = 5.0 if passed_b2 else 0.0
-            if bonus_l > 0 and not st.session_state.exam_scores.get("bonus_paid"):
-                add_syrup(st.session_state.user_email, bonus_l)
-                st.session_state.exam_scores["bonus_paid"] = True
-            render_maple_syrup_bottle(avg_pct, f"Attestation Officielle — {prog['full_name']}", bonus_l if bonus_l > 0 else None)
-            st.write(f"- **Compréhension orale :** {co} / 699")
-            st.write(f"- **Compréhension écrite :** {ce} / 699")
-            st.write(f"- **Expression écrite :** {ee} / 20")
-            st.write(f"- **Expression orale :** {eo} / 20")
-            if passed_b2:
+                    update_user_stats(user["username"], syrup_delta=reward, next_b2=lesson_num + 1)
+                st.success(f"🎉 Leçon réussie ! +{reward:.2f} L de sirop d'érable ajouté !")
+            elif active_mode == "B1_EXAM":
+                update_user_stats(user["username"], syrup_delta=2.50, new_level="B2", b1_passed=1)
                 st.balloons()
-                st.success(f"🍁 FÉLICITATIONS {prog['full_name']} ! Niveau B2 validé (+5.00 L de sirop d'or ajoutés) !")
+                st.success("🎓 Félicitations ! Vous avez réussi l'examen B1→B2 (+2.50 L) ! Le parcours B2 est maintenant ouvert.")
             else:
-                st.error("Seuil minimal B2 non atteint dans toutes les épreuves.")
-            if st.button("🔄 Repasser une session officielle"):
-                st.session_state.exam_step = 0
-                st.session_state.exam_scores = {}
-                st.rerun()
+                update_user_stats(user["username"], syrup_delta=5.00)
+                st.balloons()
+                st.success("🏆 Félicitations ! Vous avez réussi la simulation officielle TEFAQ / TCF Québec B2 (+5.00 L) !")
+        else:
+            st.warning(f"⚠️ Score entre 60% et {pass_threshold:.0f}% : aucune feuille perdue, mais vous devez atteindre {pass_threshold:.0f}% pour valider cette étape.")
+
