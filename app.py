@@ -286,7 +286,8 @@ if menu == "1. Test de classement (40 Q)":
                         "syrup_liters": earned_l, "total_earned": earned_l, "maple_leaves": 5
                     }
                 st.rerun()
-                elif menu == "🔐 Connexion / Inscription":
+
+elif menu == "🔐 Connexion / Inscription":
     st.subheader("🍁 Compte Étudiant — Sauvegarde et Réserve de Sirop")
     tab1, tab2 = st.tabs(["Créer un compte (Inscription)", "Se connecter (Connexion)"])
 
@@ -331,7 +332,6 @@ if menu == "1. Test de classement (40 Q)":
                     st.rerun()
                 else:
                     st.error("Courriel ou mot de passe incorrect.")
-
 elif menu in ["2. Parcours B1 (100 Leçons)", "3. Parcours B2 (100 Leçons)"]:
     if not st.session_state.user_email:
         st.warning("🔐 **Connexion requise :** Connectez-vous pour accéder aux leçons et utiliser vos litres de sirop.")
@@ -445,4 +445,118 @@ elif menu in ["2. Parcours B1 (100 Leçons)", "3. Parcours B2 (100 Leçons)"]:
                     add_syrup(st.session_state.user_email, earned_l)
 
                 leaves_left = prog["maple_leaves"]
+                if pct < 60:
+                    leaves_left = lose_one_leaf(st.session_state.user_email)
 
+                rev_items = [{"question": q["question"], "user_ans": ans_map[idx], "correct_ans": q["answer"], "explanation": q["explanation"]} for idx, q in enumerate(qs)]
+                st.session_state.lesson_review = {
+                    "key": k_id, "pct": pct, "correct": correct,
+                    "earned_l": earned_l, "leaves_left": leaves_left,
+                    "items": rev_items
+                }
+                if pct >= 80:
+                    if sel == current_max and current_max < 100:
+                        update_user_progress(st.session_state.user_email, **{col_lesson: current_max + 1})
+                    elif sel == 100:
+                        update_user_progress(st.session_state.user_email, **{next_unlock_col: True})
+                st.rerun()
+
+elif menu == "🏆 Classement des Érablières":
+    st.subheader("🏆 Classement Officiel — Récolte de Sirop d'Érable")
+    st.caption("Le classement est basé sur le volume total de sirop d'érable récolté au fil des leçons et examens.")
+    conn = get_db()
+    leaders = conn.execute("SELECT full_name, total_earned, b1_lesson, b2_unlocked, b2_lesson, final_unlocked FROM users ORDER BY total_earned DESC LIMIT 20").fetchall()
+    conn.close()
+    if not leaders:
+        st.info("Aucun étudiant inscrit pour le moment.")
+    else:
+        for rank, row in enumerate(leaders, 1):
+            medal = "🥇" if rank == 1 else ("🥈" if rank == 2 else ("🥉" if rank == 3 else f"#{rank}"))
+            lvl_tag = "🎓 Diplômé B2" if row[5] else (f"🌿 B2 · Leçon {row[4]}" if row[3] else f"🌱 B1 · Leçon {row[2]}")
+            st.markdown(f"**{medal} {row[0]}** — **`{row[1]:.2f} L`** de sirop · *{lvl_tag}*")
+            st.markdown("---")
+
+elif menu == "4. Examen Officiel TEFAQ / TCF B2":
+    if not st.session_state.user_email or not prog or not prog["final_unlocked"]:
+        st.warning("🔒 L'examen officiel se débloque après avoir validé les 100 leçons B2 sur votre compte étudiant.")
+    else:
+        st.subheader(f"🍁 Simulation Officielle TEFAQ / TCF B2 — Candidat : {prog['full_name']}")
+        step = st.session_state.exam_step
+        if step == 0:
+            st.info("Structure officielle MIFI : Compréhension orale (40 min) · Compréhension écrite (60 min) · Expression écrite (60 min) · Expression orale (15 min).")
+            if st.button("🍁 Démarrer l'Épreuve 1 : Compréhension orale (40 min)"):
+                st.session_state.exam_step = 1
+                st.session_state.exam_start = time.time()
+                st.session_state.exam_qs = fetch_questions("B2", 100, 40, force_type="audio")
+                st.rerun()
+        elif step == 1 or step == 2:
+            title_ep = "Épreuve 1 : Compréhension orale (40 min)" if step == 1 else "Épreuve 2 : Compréhension écrite (60 min)"
+            limit_sec = 40 * 60 if step == 1 else 60 * 60
+            rem = limit_sec - int(time.time() - st.session_state.exam_start)
+            mins, secs = divmod(max(0, rem), 60)
+            st.warning(f"⏱️ **{title_ep}** — Temps restant : **{mins:02d}:{secs:02d}**")
+            with st.form(f"off_ep_{step}"):
+                ep_ans = {}
+                for i, q in enumerate(st.session_state.exam_qs):
+                    st.markdown(f"**Item {i+1} / 40**")
+                    if step == 1 and q["audio"]:
+                        st.audio(generate_ca_audio(q["audio"]), format="audio/mp3")
+                    ep_ans[i] = st.radio(q["question"], q["options"], index=None, key=f"off_{step}_{i}")
+                    st.markdown("---")
+                if st.form_submit_button("🍁 Valider et passer à l'épreuve suivante"):
+                    correct = 0 if rem <= 0 else sum(1 for i, q in enumerate(st.session_state.exam_qs) if ep_ans[i] == q["answer"])
+                    st.session_state.exam_scores[f"ep_{step}"] = int(100 + (correct / 40) * 599)
+                    if step == 1:
+                        st.session_state.exam_step = 2
+                        st.session_state.exam_start = time.time()
+                        st.session_state.exam_qs = fetch_questions("B2", 100, 40, force_type="grammar")
+                    else:
+                        st.session_state.exam_step = 3
+                        st.session_state.exam_start = time.time()
+                    st.rerun()
+        elif step == 3:
+            rem = (60 * 60) - int(time.time() - st.session_state.exam_start)
+            mins, secs = divmod(max(0, rem), 60)
+            st.warning(f"⏱️ **Épreuve 3 : Expression écrite (60 min)** — Temps restant : **{mins:02d}:{secs:02d}**")
+            with st.form("off_ep_3"):
+                txt_a = st.text_area("Tâche A (60 mots min.) — Suite d'un fait divers à Montréal :", height=140)
+                txt_b = st.text_area("Tâche B (120 mots min.) — Argumentation sur le télétravail au Québec :", height=200)
+                if st.form_submit_button("🍁 Soumettre et passer à l'Expression orale"):
+                    wa, wb = len(txt_a.split()), len(txt_b.split())
+                    st.session_state.exam_scores["ep_3"] = 7 if (rem <= 0 or wa < 50 or wb < 100) else min(20, 10 + (wa >= 60)*3 + (wb >= 120)*4)
+                    st.session_state.exam_step = 4
+                    st.session_state.exam_start = time.time()
+                    st.rerun()
+        elif step == 4:
+            rem = (15 * 60) - int(time.time() - st.session_state.exam_start)
+            mins, secs = divmod(max(0, rem), 60)
+            st.warning(f"⏱️ **Épreuve 4 : Expression orale (15 min)** — Temps restant : **{mins:02d}:{secs:02d}**")
+            with st.form("off_ep_4"):
+                oral_prep = st.text_area("Transcrivez vos arguments et questions (Section A + Section B, 80 mots min.) :", height=180)
+                if st.form_submit_button("🍁 Terminer l'examen et voir mon attestation"):
+                    st.session_state.exam_scores["ep_4"] = 14 if (rem > 0 and len(oral_prep.split()) >= 70) else 8
+                    st.session_state.exam_step = 5
+                    st.rerun()
+        elif step == 5:
+            sc = st.session_state.exam_scores
+            co, ce, ee, eo = sc.get("ep_1", 0), sc.get("ep_2", 0), sc.get("ep_3", 0), sc.get("ep_4", 0)
+            passed_b2 = (co >= 400 and ce >= 400 and ee >= 10 and eo >= 10)
+            avg_pct = int(((co/699)*100 + (ce/699)*100 + (ee/20)*100 + (eo/20)*100) / 4)
+            bonus_l = 5.0 if passed_b2 else 0.0
+            if bonus_l > 0 and not st.session_state.exam_scores.get("bonus_paid"):
+                add_syrup(st.session_state.user_email, bonus_l)
+                st.session_state.exam_scores["bonus_paid"] = True
+            render_maple_syrup_bottle(avg_pct, f"Attestation Officielle — {prog['full_name']}", bonus_l if bonus_l > 0 else None)
+            st.write(f"- **Compréhension orale :** {co} / 699")
+            st.write(f"- **Compréhension écrite :** {ce} / 699")
+            st.write(f"- **Expression écrite :** {ee} / 20")
+            st.write(f"- **Expression orale :** {eo} / 20")
+            if passed_b2:
+                st.balloons()
+                st.success(f"🍁 FÉLICITATIONS {prog['full_name']} ! Niveau B2 validé (+5.00 L de sirop d'or ajoutés) !")
+            else:
+                st.error("Seuil minimal B2 non atteint dans toutes les épreuves.")
+            if st.button("🔄 Repasser une session officielle"):
+                st.session_state.exam_step = 0
+                st.session_state.exam_scores = {}
+                st.rerun()
