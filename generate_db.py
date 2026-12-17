@@ -105,15 +105,16 @@ def fill_a2_and_generate_b1(current_a2):
     
     for t in times:
         for inf, c1, c2, c3, c4 in verbs_pc:
-            for s, idx in subjs_pc:
-                if current_a2 >= 800: break
+                       for s, idx in subjs_pc:
+                if current_a2 >= 800:
+                    break
                 forms = [c1, c2, c3, c4]
                 ans = forms[idx - 1]
                 subj_str = "j'" if s == "J'" else s.lower()
-q = f"Mettez au passé composé ({inf}) : {t.capitalize()}, {subj_str} ___ rapidement."
-
+                q = f"Mettez au passé composé ({inf}) : {t.capitalize()}, {subj_str} ___ rapidement."
                 if add_q("PLACEMENT_A2", "Passé Composé", "A2_PC", q, forms, ans, f"Au passé composé avec 'avoir', la forme correcte est '{ans}'."):
                     current_a2 += 1
+
 
     b1_triggers = ["Il faut que", "Je souhaite que", "Il est essentiel que", "Bien que", "Pour que", "Il est rare que", "Je doute que", "Avant que", "Il vaut mieux que", "Je préfère que"]
     b1_verbs = [
