@@ -594,40 +594,11 @@ else:
             update_user_stats(user["username"], leaf_delta=-1)
             st.error("🍂 Score inférieur à 60% : vous perdez 1 feuille d'érable rouge !")
         elif score_pct >= pass_threshold:
-            reward = round((score_pct / 100.0) * 0.80, 2)
-            if active_mode == "LESSON":
-                if lvl == "B1":
-                    update_user_stats(user["username"], syrup_delta=reward, next_b1=lesson_num + 1)
-                else:
-                    update_user_stats(user["username"], syrup_delta=reward, next_b2=lesson_num + 1)
-                st.success(f"🎉 Leçon réussie ! +{reward:.2f} L de sirop d'érable ajouté !")
-            elif active_mode == "B1_EXAM":
-                update_user_stats(user["username"], syrup_delta=2.50, new_level="B2", b1_passed=1)
+                       else:
+                update_user_stats(user["username"], syrup_delta=5.00)
                 st.balloons()
-                st.success("🎓 Félicitations ! Vous avez réussi l'examen B1→B2 (+2.50 L) ! Le parcours B2 est maintenant ouvert.")
-            else:
-                   # მწვანე / წითელი გარჩევა და გასახსნელი ახსნა-განმარტება
-    for idx, q in enumerate(st.session_state.quiz_questions):
-        qid = str(q["id"])
-        u_ans = st.session_state.quiz_answers.get(qid)
-        if u_ans == q["answer"]:
-            st.markdown(
-                f'<div class="ans-ok"><b>Q{idx+1}:</b> {q["question"]}<br>✅ Votre réponse : {u_ans}</div>',
-                unsafe_allow_html=True
-            )
+                st.success("Félicitations ! Examen B2 réussi !")
         else:
-            st.markdown(
-                f'<div class="ans-bad"><b>Q{idx+1}:</b> {q["question"]}<br>❌ Votre réponse : {u_ans} | ✅ Bonne réponse : {q["answer"]}</div>',
-                unsafe_allow_html=True
-            )
-        with st.expander(f"Voir l'explication (Q{idx+1})"):
-            st.write(q["explanation"])
-
-    if st.button("➡️ Continuer", type="primary", use_container_width=True):
-        st.session_state.quiz_questions = []
-        st.session_state.quiz_answers = {}
-        st.session_state.quiz_submitted = False
-        st.session_state.result_applied = False
-        st.rerun()
+            st.warning(f"Score entre 60% et {pass_threshold:.0f}%.")
 
 
