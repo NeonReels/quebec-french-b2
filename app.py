@@ -548,7 +548,7 @@ if not st.session_state.quiz_submitted:
                             st.session_state.used_hint.add(qid)
                             st.rerun()
                         else:
-                            st.toast("Pas assez de sirop (0.75 L) !")
+                                                    st.toast("Pas assez de sirop (0.75 L) !")
 
         if qid in st.session_state.used_5050:
             wrongs = [o for o in opts if o != q["answer"]]
@@ -571,7 +571,12 @@ if not st.session_state.quiz_submitted:
         missing = sum(1 for q in st.session_state.quiz_questions if not st.session_state.quiz_answers.get(str(q["id"])))
         if missing > 0:
             st.warning(f"Il reste {missing} question(s) sans réponse.")
-       else:
+        else:
+            record_answers(user["username"], st.session_state.quiz_questions, st.session_state.quiz_answers)
+            st.session_state.quiz_submitted = True
+            st.rerun()
+
+else:
     q_list = st.session_state.quiz_questions
     ans_map = st.session_state.quiz_answers
     ok_cnt = sum(1 for item in q_list if ans_map.get(str(item["id"])) == item["answer"])
@@ -617,6 +622,7 @@ if not st.session_state.quiz_submitted:
         st.session_state.quiz_submitted = False
         st.session_state.result_applied = False
         st.rerun()
+
 
 
 
