@@ -109,7 +109,9 @@ def fill_a2_and_generate_b1(current_a2):
                 if current_a2 >= 800: break
                 forms = [c1, c2, c3, c4]
                 ans = forms[idx - 1]
-                q = f"Mettez au passé composé ({inf}) : {t.capitalize()}, {s.lower() if s != \"J'\" else \"j'\"} ___ rapidement."
+                subj_str = "j'" if s == "J'" else s.lower()
+q = f"Mettez au passé composé ({inf}) : {t.capitalize()}, {subj_str} ___ rapidement."
+
                 if add_q("PLACEMENT_A2", "Passé Composé", "A2_PC", q, forms, ans, f"Au passé composé avec 'avoir', la forme correcte est '{ans}'."):
                     current_a2 += 1
 
