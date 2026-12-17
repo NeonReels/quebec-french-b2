@@ -148,7 +148,7 @@ def load_user(username: str):
 def register_user(username: str, password: str, assigned_level: str, initial_syrup: float):
     username = username.strip()
     if len(username) < 3 or len(password.strip()) < 4:
-        return False, "Le nom d'utilisateur (min 3) ou le mot de passe (min 4) est trop court."
+              return False, "Le nom d'utilisateur (min 3) ou le mot de passe (min 4) est trop court."
     conn = get_conn()
     exists = conn.execute("SELECT 1 FROM users WHERE username = ?", (username,)).fetchone()
     if exists:
@@ -176,23 +176,23 @@ def authenticate_user(username: str, password: str):
 def fetch_placement_questions():
     """ირჩევს 40 უნიკალურ კითხვას: 30 PLACEMENT_A2 + 10 PLACEMENT_B1 (შაბლონის განმეორების გარეშე)."""
     conn = get_conn()
-    a2_rows = conn.execute("SELECT * FROM questions WHERE level = 'PLACEMENT_A2' ORDER BY RANDOM() LIMIT 120").fetchall()
-    b1_rows = conn.execute("SELECT * FROM questions WHERE level = 'PLACEMENT_B1' ORDER BY RANDOM() LIMIT 60").fetchall()
+    a2_rows = conn.execute("SELECT * FROM questions WHERE level = 'PLACEMENT_A2' ORDER BY RANDOM() LIMIT 300").fetchall()
+    b1_rows = conn.execute("SELECT * FROM questions WHERE level = 'PLACEMENT_B1' ORDER BY RANDOM() LIMIT 150").fetchall()
     conn.close()
 
     selected_a2 = []
-    seen_q = set()
+    seen_tpl = set()
     for r in a2_rows:
-        if r["question"] not in seen_q:
-            seen_q.add(r["question"])
+        if r["template_id"] not in seen_tpl:
+            seen_tpl.add(r["template_id"])
             selected_a2.append(dict(r))
         if len(selected_a2) == 30:
             break
 
     selected_b1 = []
     for r in b1_rows:
-        if r["question"] not in seen_q:
-            seen_q.add(r["question"])
+        if r["template_id"] not in seen_tpl:
+            seen_tpl.add(r["template_id"])
             selected_b1.append(dict(r))
         if len(selected_b1) == 10:
             break
@@ -247,6 +247,7 @@ def fetch_adaptive_questions(username: str, level: str, count: int = 20):
         chosen.append(pick)
         pool = [(item, w) for item, w in pool if item["id"] != pick["id"]]
     return chosen
+
 
 def record_answers(username: str, questions: list, user_answers: dict):
     """ინახავს პასუხების ისტორიას ადაპტური სწავლებისთვის (conn.close() გარანტირებულია)."""
