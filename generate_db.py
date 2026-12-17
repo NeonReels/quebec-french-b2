@@ -105,7 +105,7 @@ def fill_a2_and_generate_b1(current_a2):
     
     for t in times:
         for inf, c1, c2, c3, c4 in verbs_pc:
-                       for s, idx in subjs_pc:
+            for s, idx in subjs_pc:
                 if current_a2 >= 800:
                     break
                 forms = [c1, c2, c3, c4]
