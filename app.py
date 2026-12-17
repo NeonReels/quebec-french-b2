@@ -606,12 +606,7 @@ else:
                 st.balloons()
                 st.success("🎓 Félicitations ! Vous avez réussi l'examen B1→B2 (+2.50 L) ! Le parcours B2 est maintenant ouvert.")
             else:
-                update_user_stats(user["username"], syrup_delta=5.00)
-                st.balloons()
-                st.success("🏆 Félicitations ! Vous avez réussi la simulation officielle TEFAQ / TCF Québec B2 (+5.00 L) !")
-        else:
-            st.warning(f"⚠️ Score entre 60% et {pass_threshold:.0f}% : aucune feuille perdue, mais vous devez atteindre {pass_threshold:.0f}% pour valider cette étape.")
-    # მწვანე / წითელი გარჩევა და გასახსნელი ახსნა-განმარტება
+                   # მწვანე / წითელი გარჩევა და გასახსნელი ახსნა-განმარტება
     for idx, q in enumerate(st.session_state.quiz_questions):
         qid = str(q["id"])
         u_ans = st.session_state.quiz_answers.get(qid)
@@ -634,4 +629,5 @@ else:
         st.session_state.quiz_submitted = False
         st.session_state.result_applied = False
         st.rerun()
+
 
