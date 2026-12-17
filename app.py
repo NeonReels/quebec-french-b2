@@ -571,34 +571,52 @@ if not st.session_state.quiz_submitted:
         missing = sum(1 for q in st.session_state.quiz_questions if not st.session_state.quiz_answers.get(str(q["id"])))
         if missing > 0:
             st.warning(f"Il reste {missing} question(s) sans réponse.")
-        else:
-            record_answers(user["username"], st.session_state.quiz_questions, st.session_state.quiz_answers)
-            st.session_state.quiz_submitted = True
-            st.rerun()
+       else:
+    q_list = st.session_state.quiz_questions
+    ans_map = st.session_state.quiz_answers
+    ok_cnt = sum(1 for item in q_list if ans_map.get(str(item["id"])) == item["answer"])
+    pct = (ok_cnt / len(q_list)) * 100
+    limit = 75.0 if (active_mode == "LESSON" and st.session_state.shield_active) else 80.0
 
-# შედეგების შეჯამება და გარჩევა
-else:
-    total_q = len(st.session_state.quiz_questions)
-    correct_q = sum(
-        1 for q in st.session_state.quiz_questions
-        if st.session_state.quiz_answers.get(str(q["id"])) == q["answer"]
-    )
-    score_pct = (correct_q / total_q) * 100
-    pass_threshold = 75.0 if (active_mode == "LESSON" and st.session_state.shield_active) else 80.0
+    st.subheader(f"Score : {ok_cnt} / {len(q_list)} ({pct:.1f}%) — Seuil : {limit:.0f}%")
 
-    st.subheader(f"📊 Résultat : {correct_q} / {total_q} ({score_pct:.1f}%) — Seuil requis : {pass_threshold:.0f}%")
-
-    if "result_applied" not in st.session_state or not st.session_state.result_applied:
+    if not st.session_state.get("result_applied"):
         st.session_state.result_applied = True
-        if score_pct < 60.0:
+        if pct < 60.0:
             update_user_stats(user["username"], leaf_delta=-1)
-            st.error("🍂 Score inférieur à 60% : vous perdez 1 feuille d'érable rouge !")
-        elif score_pct >= pass_threshold:
-                       else:
+            st.error("Score < 60% : -1 feuille d'érable rouge !")
+        elif pct >= limit:
+            gain = round((pct / 100.0) * 0.80, 2)
+            if active_mode == "LESSON":
+                step = {"next_b1": lesson_num + 1} if lvl == "B1" else {"next_b2": lesson_num + 1}
+                update_user_stats(user["username"], syrup_delta=gain, **step)
+                st.success(f"Leçon validée ! +{gain:.2f} L de sirop.")
+            elif active_mode == "B1_EXAM":
+                update_user_stats(user["username"], syrup_delta=2.50, new_level="B2", b1_passed=1)
+                st.balloons()
+                st.success("Examen B1→B2 réussi (+2.50 L) ! Parcours B2 débloqué.")
+            else:
                 update_user_stats(user["username"], syrup_delta=5.00)
                 st.balloons()
-                st.success("Félicitations ! Examen B2 réussi !")
+                st.success("Félicitations ! Simulation TEFAQ / TCF B2 réussie (+5.00 L) !")
         else:
-            st.warning(f"Score entre 60% et {pass_threshold:.0f}%.")
+            st.warning(f"Score entre 60% et {limit:.0f}% : réessayez pour atteindre {limit:.0f}%.")
+
+    for i, item in enumerate(q_list):
+        picked = ans_map.get(str(item["id"]))
+        if picked == item["answer"]:
+            st.markdown(f'<div class="ans-ok"><b>Q{i+1}:</b> {item["question"]}<br>✅ {picked}</div>', unsafe_allow_html=True)
+        else:
+            st.markdown(f'<div class="ans-bad"><b>Q{i+1}:</b> {item["question"]}<br>❌ {picked} | ✅ {item["answer"]}</div>', unsafe_allow_html=True)
+        with st.expander(f"Voir l'explication (Q{i+1})"):
+            st.write(item["explanation"])
+
+    if st.button("➡️ Continuer", type="primary", use_container_width=True):
+        st.session_state.quiz_questions = []
+        st.session_state.quiz_answers = {}
+        st.session_state.quiz_submitted = False
+        st.session_state.result_applied = False
+        st.rerun()
+
 
 
