@@ -135,6 +135,24 @@ def get_db_connection():
     conn.execute("PRAGMA foreign_keys=ON;")
     return conn
 
+
+def ensure_adaptive_tables():
+    conn = get_db_connection()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS user_grammar_stats (
+            user_id INTEGER NOT NULL,
+            grammar_tag TEXT NOT NULL,
+            streak_correct INTEGER DEFAULT 0,
+            wrong_count INTEGER DEFAULT 0,
+            right_count INTEGER DEFAULT 0,
+            mastery_score REAL DEFAULT 0.0,
+            PRIMARY KEY (user_id, grammar_tag)
+        )
+    """)
+    conn.commit()
+    conn.close()
+
+
 def ensure_database_ready():
     conn = get_db_connection()
     cur = conn.cursor()
@@ -181,11 +199,16 @@ def ensure_database_ready():
         except Exception as e:
             st.error(f"Impossible d'initialiser la base de questions via generate_db.py : {e}")
 
+    ensure_adaptive_tables()
+
+
 def hash_password(password: str) -> str:
     return hashlib.sha256(password.strip().encode("utf-8")).hexdigest()
 
+
 def get_quebec_today_str() -> str:
     return datetime.now(QC_TZ).strftime("%Y-%m-%d")
+
 
 def refresh_daily_leaves(user_row: dict) -> dict:
     today_qc = get_quebec_today_str()
@@ -201,6 +224,7 @@ def refresh_daily_leaves(user_row: dict) -> dict:
         user_row["last_leaf_date"] = today_qc
     return user_row
 
+
 def sync_user_to_session(user_row):
     if user_row is None:
         return
@@ -210,11 +234,13 @@ def sync_user_to_session(user_row):
     st.session_state["user_id"] = u["id"]
     st.session_state["user_data"] = u
 
+
 def load_user_by_id(user_id: int):
     conn = get_db_connection()
     row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
     conn.close()
     return dict(row) if row else None
+
 
 def register_user(username: str, password: str, current_stage: str = "b1"):
     clean_user = username.strip().lower()
@@ -248,6 +274,7 @@ def register_user(username: str, password: str, current_stage: str = "b1"):
         conn.close()
         return False, f"Erreur de base de données : {e}"
 
+
 def login_user(username: str, password: str):
     clean_user = username.strip().lower()
     pw_hash = hash_password(password)
@@ -261,6 +288,7 @@ def login_user(username: str, password: str):
         sync_user_to_session(row)
         return True, "Connexion réussie."
     return False, "Nom d'utilisateur ou mot de passe incorrect."
+
 
 def save_user_progress(user_data: dict):
     conn = get_db_connection()
@@ -294,6 +322,42 @@ def save_user_progress(user_data: dict):
     conn.close()
     st.session_state["user_data"] = dict(user_data)
 
+
+def update_grammar_mastery(user_id: int, grammar_tag: str, is_correct: bool):
+    ensure_adaptive_tables()
+    tag = grammar_tag or "GENERAL"
+    conn = get_db_connection()
+    row = conn.execute(
+        "SELECT streak_correct, wrong_count, right_count, mastery_score "
+        "FROM user_grammar_stats WHERE user_id = ? AND grammar_tag = ?",
+        (user_id, tag),
+    ).fetchone()
+
+    if row:
+        streak = row["streak_correct"] + 1 if is_correct else 0
+        wrong = row["wrong_count"] + (0 if is_correct else 1)
+        right = row["right_count"] + (1 if is_correct else 0)
+        mastery = max(0.0, min(1.0, row["mastery_score"] + (0.18 if is_correct else -0.35)))
+    else:
+        streak = 1 if is_correct else 0
+        wrong = 0 if is_correct else 1
+        right = 1 if is_correct else 0
+        mastery = 0.2 if is_correct else 0.0
+
+    conn.execute("""
+        INSERT INTO user_grammar_stats
+            (user_id, grammar_tag, streak_correct, wrong_count, right_count, mastery_score)
+        VALUES (?, ?, ?, ?, ?, ?)
+        ON CONFLICT(user_id, grammar_tag) DO UPDATE SET
+            streak_correct = excluded.streak_correct,
+            wrong_count = excluded.wrong_count,
+            right_count = excluded.right_count,
+            mastery_score = excluded.mastery_score
+    """, (user_id, tag, streak, wrong, right, mastery))
+    conn.commit()
+    conn.close()
+
+
 # Initialisation de l'état de session
 for key, default_val in [
     ("authenticated", False),
@@ -316,7 +380,7 @@ if st.session_state["authenticated"] and st.session_state["user_id"] and not st.
         sync_user_to_session(reloaded)
 
 # =====================================================================
-# 3. BOUTEILLE DE SIROP D'ÉRABLE SVG & AUDIO CANADIEN (gTTS tld="ca")
+# 3. BOUTEILLE DE SIROP D'ÉRABLE SVG & AUDIO CANADIEN ISOLÉ (gTTS tld="ca")
 # =====================================================================
 def render_syrup_bottle_svg(liters: float, max_liters: float = 5.0) -> str:
     pct = max(0.0, min(1.0, liters / max_liters))
@@ -341,7 +405,8 @@ def render_syrup_bottle_svg(liters: float, max_liters: float = 5.0) -> str:
     </div>
     """
 
-@st.cache_data(show_spinner=False, max_entries=500)
+
+@st.cache_data(show_spinner=False, max_entries=1000)
 def generate_french_audio_b64(text: str) -> str:
     if not GTTS_AVAILABLE or not text:
         return ""
@@ -355,15 +420,22 @@ def generate_french_audio_b64(text: str) -> str:
     except Exception:
         return ""
 
-def render_audio_player(text: str):
+
+def render_audio_player(text: str, question_key: str):
     b64 = generate_french_audio_b64(text)
+    digest = hashlib.md5(f"{question_key}:{text}".encode("utf-8")).hexdigest()[:12]
     if b64:
         audio_html = f"""
-        <audio controls style="width: 100%; height: 38px; margin: 6px 0 12px 0; border-radius: 8px;">
+        <div id="audio-wrap-{digest}" style="margin: 6px 0 12px 0;">
+          <audio id="player-{digest}" controls preload="none"
+                 style="width: 100%; height: 38px; border-radius: 8px;">
             <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
-        </audio>
+          </audio>
+        </div>
         """
-        st.markdown(audio_html, unsafe_allow_html=True)
+        components.html(audio_html, height=54)
+    else:
+        st.caption(f"🔊 Audio indisponible pour cette question ({question_key}).")
 
 # =====================================================================
 # 4. FRED LA MARMOTTE 3D (THREE.JS — VUE FRONTALE, TUQUE ROUGE, ÉCHARPE #D97706)
@@ -376,6 +448,7 @@ MARMOT_PHRASES = {
     "shield": "Bouclier activé ! Ton 75 % est garanti, même si la question est corsée comme un hiver à Québec.",
     "exam": "C’est le grand jour ! Respire un bon coup d’air frais du Saint-Laurent et montre ce que tu vaux !"
 }
+
 
 def render_fred_marmotte_3d(mood: str = "welcome"):
     phrase = MARMOT_PHRASES.get(mood, MARMOT_PHRASES["welcome"])
@@ -486,7 +559,6 @@ def render_fred_marmotte_3d(mood: str = "welcome"):
         earR.position.set(0.68, 0.88, 0.0);
         fred.add(earR);
 
-        // Tuque rouge québécoise
         const tuqueDome = new THREE.Mesh(
           new THREE.SphereGeometry(0.75, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.56),
           tuqueRedMat
@@ -503,7 +575,6 @@ def render_fred_marmotte_3d(mood: str = "welcome"):
         pompom.position.set(0, 1.54, 0.0);
         fred.add(pompom);
 
-        // Écharpe couleur sirop d'érable (#D97706)
         const scarfRing = new THREE.Mesh(new THREE.TorusGeometry(0.66, 0.16, 14, 28), scarfMat);
         scarfRing.rotation.x = Math.PI / 2 + 0.08;
         scarfRing.position.set(0, 0.04, 0.08);
@@ -547,9 +618,9 @@ def render_fred_marmotte_3d(mood: str = "welcome"):
     components.html(html_code, height=300)
 
 # =====================================================================
-# 5. SÉLECTION DES QUESTIONS SANS RÉPÉTITION DE TEMPLATE_ID
+# 5. SÉLECTION ADAPTATIVE & DÉDUPLIQUÉE DES QUESTIONS
 # =====================================================================
-def fetch_session_questions(user_id: int | None, level_filter: str, count: int = 10):
+def fetch_session_questions(user_id: int | None, level_filter: str, count: int = 20):
     if not os.path.exists(DB_PATH):
         return []
     conn = get_db_connection()
@@ -563,50 +634,99 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
         return []
 
     if user_id is not None:
-        rows = cur.execute("""
-            SELECT q.*
-            FROM questions q
-            WHERE q.level = ?
-              AND q.id NOT IN (SELECT question_id FROM user_seen_questions WHERE user_id = ?)
-            ORDER BY RANDOM()
-            LIMIT ?
-        """, (level_filter, user_id, count * 15)).fetchall()
-    else:
-        rows = []
+        ensure_adaptive_tables()
+        stats_rows = cur.execute(
+            "SELECT grammar_tag, streak_correct, wrong_count, mastery_score "
+            "FROM user_grammar_stats WHERE user_id = ?",
+            (user_id,),
+        ).fetchall()
+        stats_map = {r["grammar_tag"]: dict(r) for r in stats_rows}
 
-    if len(rows) < count:
-        rows = cur.execute("""
-            SELECT * FROM questions WHERE level = ? ORDER BY RANDOM() LIMIT ?
-        """, (level_filter, count * 15)).fetchall()
+        seen_ids = {
+            r["question_id"]
+            for r in cur.execute(
+                "SELECT question_id FROM user_seen_questions WHERE user_id = ?",
+                (user_id,),
+            ).fetchall()
+        }
+        rows = cur.execute(
+            "SELECT * FROM questions WHERE level = ? ORDER BY RANDOM() LIMIT ?",
+            (level_filter, max(count * 35, 600)),
+        ).fetchall()
+        conn.close()
 
+        weighted = []
+        for r in rows:
+            q = dict(r)
+            tag = q.get("category") or "GENERAL"
+            st_row = stats_map.get(tag, {"streak_correct": 0, "wrong_count": 0, "mastery_score": 0.0})
+            weight = 1.0 + (st_row["wrong_count"] * 2.2)
+            if q["id"] not in seen_ids:
+                weight += 1.5
+            if st_row["streak_correct"] >= 5:
+                weight *= 0.12
+            elif st_row["streak_correct"] >= 3:
+                weight *= 0.25
+            weight *= max(0.15, 1.15 - st_row["mastery_score"])
+            weighted.append((weight, q))
+
+        selected = []
+        used_templates = set()
+        used_ids = set()
+        while len(selected) < count and weighted:
+            candidates = [
+                (w, q) for (w, q) in weighted
+                if q["id"] not in used_ids and (q.get("template_id") or f"q_{q['id']}") not in used_templates
+            ]
+            if not candidates:
+                candidates = [(w, q) for (w, q) in weighted if q["id"] not in used_ids]
+            if not candidates:
+                break
+            total_w = sum(w for w, _ in candidates)
+            pick = random.uniform(0, total_w if total_w > 0 else len(candidates))
+            acc = 0.0
+            chosen = candidates[-1][1]
+            for w, q in candidates:
+                acc += w if total_w > 0 else 1.0
+                if acc >= pick:
+                    chosen = q
+                    break
+            selected.append(chosen)
+            used_ids.add(chosen["id"])
+            used_templates.add(chosen.get("template_id") or f"q_{chosen['id']}")
+        return selected
+
+    rows = cur.execute(
+        "SELECT * FROM questions WHERE level = ? ORDER BY RANDOM() LIMIT ?",
+        (level_filter, max(count * 25, 400)),
+    ).fetchall()
     conn.close()
 
     selected = []
     used_templates = set()
-
+    used_ids = set()
     for r in rows:
         item = dict(r)
         tpl = item.get("template_id") or f"q_{item['id']}"
-        if tpl not in used_templates:
+        if tpl not in used_templates and item["id"] not in used_ids:
             used_templates.add(tpl)
+            used_ids.add(item["id"])
             selected.append(item)
             if len(selected) == count:
                 break
 
     if len(selected) < count:
-        selected_ids = {x["id"] for x in selected}
         for r in rows:
             item = dict(r)
-            if item["id"] not in selected_ids:
+            if item["id"] not in used_ids:
+                used_ids.add(item["id"])
                 selected.append(item)
-                selected_ids.add(item["id"])
                 if len(selected) == count:
                     break
-
     return selected
 
+
 def fetch_placement_40_questions():
-    # 30 questions A2->B1 + 10 questions B1->B2 = 40 questions au total
     part_a2_b1 = fetch_session_questions(None, "A2_B1_ENTRY", count=30)
     if len(part_a2_b1) < 30:
         part_a2_b1 += fetch_session_questions(None, "B1", count=30 - len(part_a2_b1))
@@ -615,7 +735,17 @@ def fetch_placement_40_questions():
     if len(part_b1_b2) < 10:
         part_b1_b2 += fetch_session_questions(None, "B2", count=10 - len(part_b1_b2))
 
-    return part_a2_b1 + part_b1_b2
+    combined = []
+    seen_tpl = set()
+    seen_ids = set()
+    for q in part_a2_b1 + part_b1_b2:
+        tpl = q.get("template_id") or f"q_{q['id']}"
+        if tpl not in seen_tpl and q["id"] not in seen_ids:
+            seen_tpl.add(tpl)
+            seen_ids.add(q["id"])
+            combined.append(q)
+    return combined[:40]
+
 
 def mark_question_seen(user_id: int, question_id: int):
     conn = get_db_connection()
@@ -654,7 +784,6 @@ def render_guest_placement_test():
         score = st.session_state["guest_score"]
         pct = (score / total_q) * 100 if total_q else 0
 
-        # 1. < 60% : დაბლოკვა — არ ეძლევა რეგისტრაციისა და სწავლის გაგრძელების უფლება
         if pct < 60.0:
             st.session_state["guest_placement_blocked"] = True
             st.session_state["guest_placement_done"] = False
@@ -686,8 +815,6 @@ def render_guest_placement_test():
                 st.rerun()
             return
 
-        # 2. 60% – 80% : რეგისტრაცია და B1 კურსი (current_stage = "b1")
-        # 3. > 80% : რეგისტრაცია და B2 კურსი (current_stage = "b2")
         if pct > 80.0:
             current_stage = "b2"
             course_label = "Cours B2 (accès direct)"
@@ -725,7 +852,8 @@ def render_guest_placement_test():
         unsafe_allow_html=True
     )
 
-    render_audio_player(curr_q["question_text"])
+    audio_src = curr_q.get("audio_text") or curr_q["question_text"]
+    render_audio_player(audio_src, f"guest_{idx}_{curr_q.get('id', idx)}")
 
     options = [
         ("A", curr_q["option_a"]),
@@ -762,6 +890,7 @@ def render_guest_placement_test():
             st.session_state["guest_answered"] = False
             st.session_state["guest_selected_opt"] = None
             st.rerun()
+
 
 def render_auth_screen():
     if st.session_state.get("guest_placement_active"):
@@ -845,13 +974,13 @@ def render_auth_screen():
 def start_new_session(user: dict):
     stage = user["current_stage"]
     if stage == "b1":
-        q_list = fetch_session_questions(user["id"], "B1", count=10)
+        q_list = fetch_session_questions(user["id"], "B1", count=20)
     elif stage == "b1_b2_exam":
         q_list = fetch_session_questions(user["id"], "B1_B2_ENTRY", count=20)
         if not q_list:
             q_list = fetch_session_questions(user["id"], "B2", count=20)
     elif stage == "b2":
-        q_list = fetch_session_questions(user["id"], "B2", count=10)
+        q_list = fetch_session_questions(user["id"], "B2", count=20)
     else:  # final_b2_exam
         q_list = fetch_session_questions(user["id"], "B2", count=25)
 
@@ -863,6 +992,7 @@ def start_new_session(user: dict):
     st.session_state["hidden_options"] = []
     st.session_state["show_hint"] = False
     st.session_state["fred_mood"] = "exam" if "exam" in stage else "welcome"
+
 
 def render_main_app():
     user = load_user_by_id(st.session_state["user_id"])
@@ -1010,7 +1140,8 @@ def render_main_app():
         unsafe_allow_html=True
     )
 
-    render_audio_player(curr_q["question_text"])
+    audio_src = curr_q.get("audio_text") or curr_q["question_text"]
+    render_audio_player(audio_src, f"user_{user['id']}_{idx}_{curr_q.get('id', idx)}")
 
     if st.session_state.get("show_hint") and curr_q.get("hint"):
         st.info(f"💡 **Indice de Fred :** {curr_q['hint']}")
@@ -1031,13 +1162,15 @@ def render_main_app():
             st.session_state["quiz_answered"] = True
             st.session_state["quiz_selected_opt"] = opt_text
             user["total_answered"] += 1
-            if opt_text == curr_q["correct_option"]:
+            is_correct = (opt_text == curr_q["correct_option"])
+            if is_correct:
                 st.session_state["quiz_score"] += 1
                 st.session_state["fred_mood"] = "correct"
                 user["total_correct"] += 1
                 user["syrup_liters"] = round(min(5.0, user["syrup_liters"] + 0.05), 2)
             else:
                 st.session_state["fred_mood"] = "wrong"
+            update_grammar_mastery(user["id"], curr_q.get("category") or "GENERAL", is_correct)
             mark_question_seen(user["id"], curr_q["id"])
             save_user_progress(user)
             st.rerun()
