@@ -99,15 +99,8 @@ section[data-testid="stSidebar"] {
     margin-bottom: 10px;
     text-align: center;
 }
-.stat-value {
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: #7F1D1D;
-}
-.stat-label {
-    font-size: 0.85rem;
-    color: #574B41;
-}
+.stat-value { font-size: 1.35rem; font-weight: 700; color: #7F1D1D; }
+.stat-label { font-size: 0.85rem; color: #574B41; }
 .explanation-box {
     background-color: #F7F1E5;
     border-left: 5px solid #D97706;
@@ -178,13 +171,11 @@ def ensure_database_ready():
         )
     """)
     conn.commit()
-
     tbl = cur.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='questions'"
     ).fetchone()
     q_count = cur.execute("SELECT COUNT(*) FROM questions").fetchone()[0] if tbl else 0
     conn.close()
-
     if not tbl or q_count == 0:
         try:
             import generate_db
@@ -192,7 +183,6 @@ def ensure_database_ready():
                 generate_db.main()
         except Exception as e:
             st.error(f"Impossible d'initialiser la base de questions via generate_db.py : {e}")
-
     ensure_adaptive_tables()
 
 
@@ -370,19 +360,20 @@ def render_syrup_bottle_svg(liters: float, max_liters: float = 5.0) -> str:
     liquid_y = 175 - liquid_height
     return f"""
     <div style="text-align:center; padding: 6px 0;">
-        <svg width="120" height="195" viewBox="0 0 120 195" xmlns="http://www.w3.org/2000/svg">
-            <rect x="46" y="8" width="28" height="14" rx="3" fill="#7F1D1D"/>
-            <rect x="49" y="22" width="22" height="24" fill="#F7F1E5" stroke="#5C4033" stroke-width="2.5"/>
-            <path d="M 71 28 C 92 28, 92 54, 73 54" fill="none" stroke="#5C4033" stroke-width="4"/>
-            <path d="M 49 46 L 24 68 L 24 172 Q 24 182 34 182 L 86 182 Q 96 182 96 172 L 96 68 L 71 46 Z" fill="#FAF6EE" stroke="#5C4033" stroke-width="2.5"/>
-            <clipPath id="bottleClip">
-                <path d="M 49 48 L 26 69 L 26 171 Q 26 180 35 180 L 85 180 Q 94 180 94 171 L 94 69 L 71 48 Z"/>
-            </clipPath>
-            <rect x="20" y="{liquid_y}" width="80" height="{liquid_height + 10}" fill="#D97706" opacity="0.88" clip-path="url(#bottleClip)"/>
-            <rect x="35" y="92" width="50" height="52" rx="6" fill="#F7F1E5" stroke="#7F1D1D" stroke-width="1.5"/>
-            <text x="60" y="114" font-size="16" text-anchor="middle">🍁</text>
-            <text x="60" y="133" font-family="Georgia, serif" font-size="11" font-weight="bold" fill="#7F1D1D" text-anchor="middle">{liters:.2f} L</text>
-        </svg>
+      <svg width="120" height="195" viewBox="0 0 120 195" xmlns="http://www.w3.org/2000/svg">
+        <rect x="46" y="8" width="28" height="14" rx="3" fill="#7F1D1D"/>
+        <rect x="49" y="22" width="22" height="24" fill="#F7F1E5" stroke="#5C4033" stroke-width="2.5"/>
+        <path d="M 71 28 C 92 28, 92 54, 73 54" fill="none" stroke="#5C4033" stroke-width="4"/>
+        <path d="M 49 46 L 24 68 L 24 172 Q 24 182 34 182 L 86 182 Q 96 182 96 172 L 96 68 L 71 46 Z"
+              fill="#FAF6EE" stroke="#5C4033" stroke-width="2.5"/>
+        <clipPath id="bottleClip">
+          <path d="M 49 48 L 26 69 L 26 171 Q 26 180 35 180 L 85 180 Q 94 180 94 171 L 94 69 L 71 48 Z"/>
+        </clipPath>
+        <rect x="20" y="{liquid_y}" width="80" height="{liquid_height + 10}" fill="#D97706" opacity="0.88" clip-path="url(#bottleClip)"/>
+        <rect x="35" y="92" width="50" height="52" rx="6" fill="#F7F1E5" stroke="#7F1D1D" stroke-width="1.5"/>
+        <text x="60" y="114" font-size="16" text-anchor="middle">🍁</text>
+        <text x="60" y="133" font-family="Georgia, serif" font-size="11" font-weight="bold" fill="#7F1D1D" text-anchor="middle">{liters:.2f} L</text>
+      </svg>
     </div>
     """
 
@@ -408,9 +399,9 @@ def render_audio_player(text: str, question_key: str):
     if b64:
         audio_html = f"""
         <div id="audio-wrap-{digest}" style="margin: 6px 0 12px 0;">
-            <audio id="player-{digest}" controls preload="none" style="width: 100%; height: 38px; border-radius: 8px;">
-                <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
-            </audio>
+          <audio id="player-{digest}" controls preload="none" style="width: 100%; height: 38px; border-radius: 8px;">
+            <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
+          </audio>
         </div>
         """
         components.html(audio_html, height=54)
@@ -418,7 +409,7 @@ def render_audio_player(text: str, question_key: str):
         st.caption(f"🔊 Audio indisponible pour cette question ({question_key}).")
 
 # =====================================================================
-# 4. FRED LA MARMOTTE — VIDÉO + PARCHEMIN + AUDIO FR-CA
+# 4. FRED LA MARMOTTE — WEBP/GIF + PARCHEMIN + AUDIO FR-CA
 # =====================================================================
 FRED_PHRASES = {
     "welcome": FRED_GREETING_FR,
@@ -432,20 +423,22 @@ FRED_PHRASES = {
 
 def render_fred_ui(mood: str = "welcome", auto_play: bool = False):
     phrase = FRED_PHRASES.get(mood, FRED_GREETING_FR)
+    media_path = "assets/freddy.webp" if os.path.exists("assets/freddy.webp") else "assets/freddy.gif"
     if FRED_CARD_AVAILABLE:
         render_fred_card(
             title="📜 Fred la marmotte",
             body_fr=phrase,
-            video_path="assets/freddy.mp4",
+            video_path=media_path,
             auto_play=auto_play,
+            show_video=True,
         )
     else:
         st.markdown(
             f"<div class='explanation-box'><strong>📜 Fred la marmotte :</strong> « {phrase} »</div>",
             unsafe_allow_html=True,
         )
-        if os.path.exists("assets/freddy.mp4"):
-            st.video("assets/freddy.mp4", autoplay=True, loop=True, muted=True)
+        if os.path.exists(media_path):
+            st.image(media_path, use_container_width=True)
 
 # =====================================================================
 # 5. SÉLECTION ADAPTATIVE & DÉDUPLIQUÉE DES QUESTIONS
@@ -535,8 +528,8 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
             used_templates.add(tpl)
             used_ids.add(item["id"])
             selected.append(item)
-            if len(selected) == count:
-                break
+        if len(selected) == count:
+            break
     return selected
 
 
@@ -618,8 +611,19 @@ def render_guest_placement_test():
         unsafe_allow_html=True,
     )
     render_audio_player(curr_q.get("audio_text") or curr_q["question_text"], f"guest_{idx}")
-    for letter, opt_text in [("A", curr_q["option_a"]), ("B", curr_q["option_b"]), ("C", curr_q["option_c"]), ("D", curr_q["option_d"])]:
-        if st.button(f"{letter}. {opt_text}", key=f"g_opt_{idx}_{letter}", use_container_width=True, disabled=st.session_state.get("guest_answered", False)):
+
+    for letter, opt_text in [
+        ("A", curr_q["option_a"]),
+        ("B", curr_q["option_b"]),
+        ("C", curr_q["option_c"]),
+        ("D", curr_q["option_d"]),
+    ]:
+        if st.button(
+            f"{letter}. {opt_text}",
+            key=f"g_opt_{idx}_{letter}",
+            use_container_width=True,
+            disabled=st.session_state.get("guest_answered", False),
+        ):
             st.session_state["guest_answered"] = True
             st.session_state["guest_selected_opt"] = opt_text
             if opt_text == curr_q["correct_option"]:
@@ -782,8 +786,18 @@ def render_main_app():
     )
     render_audio_player(curr_q.get("audio_text") or curr_q["question_text"], f"user_{user['id']}_{idx}")
 
-    for letter, opt_text in [("A", curr_q["option_a"]), ("B", curr_q["option_b"]), ("C", curr_q["option_c"]), ("D", curr_q["option_d"])]:
-        if st.button(f"{letter}. {opt_text}", key=f"opt_{idx}_{letter}", use_container_width=True, disabled=st.session_state.get("quiz_answered", False)):
+    for letter, opt_text in [
+        ("A", curr_q["option_a"]),
+        ("B", curr_q["option_b"]),
+        ("C", curr_q["option_c"]),
+        ("D", curr_q["option_d"]),
+    ]:
+        if st.button(
+            f"{letter}. {opt_text}",
+            key=f"opt_{idx}_{letter}",
+            use_container_width=True,
+            disabled=st.session_state.get("quiz_answered", False),
+        ):
             st.session_state["quiz_answered"] = True
             st.session_state["quiz_selected_opt"] = opt_text
             user["total_answered"] += 1
@@ -808,7 +822,10 @@ def render_main_app():
         else:
             st.error(f"❌ Incorrect ({selected}). Attendu : **{correct}**")
         if curr_q.get("explanation"):
-            st.markdown(f"<div class='explanation-box'><strong>Explication :</strong> {curr_q['explanation']}</div>", unsafe_allow_html=True)
+            st.markdown(
+                f"<div class='explanation-box'><strong>Explication :</strong> {curr_q['explanation']}</div>",
+                unsafe_allow_html=True,
+            )
         if st.button("Question suivante ➡️", use_container_width=True):
             st.session_state["quiz_index"] += 1
             st.session_state["quiz_answered"] = False
