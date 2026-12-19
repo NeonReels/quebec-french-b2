@@ -95,6 +95,7 @@ def render_fred_card(
     video_path: str = "assets/freddy.webp",
     auto_play: bool = True,
     show_video: bool = True,
+    speech_text: str | None = None,
 ):
     st.markdown(
         """
@@ -136,7 +137,8 @@ def render_fred_card(
         unsafe_allow_html=True,
     )
 
-    mp3_b64 = _synth_fred_male_mp3_b64(body_fr) if show_video else ""
+    spoken_text = speech_text or body_fr
+    mp3_b64 = _synth_fred_male_mp3_b64(spoken_text) if show_video else ""
     media = _resolve_fred_media(video_path) if show_video else None
     end_media = _resolve_fred_end_image() if show_video else None
 
@@ -151,7 +153,7 @@ def render_fred_card(
         end_uri = f"data:{mime_e};base64,{b64_e}"
 
     safe_text = (
-        body_fr.replace("\\", "\\\\")
+        spoken_text.replace("\\", "\\\\")
         .replace("'", "\\'")
         .replace('"', '\\"')
         .replace("\n", " ")
