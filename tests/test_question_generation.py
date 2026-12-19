@@ -1,4 +1,5 @@
 import json
+import re
 import sqlite3
 import unittest
 from collections import Counter
@@ -23,6 +24,15 @@ class QuestionGenerationTests(unittest.TestCase):
         generate_db.seen_questions.clear()
         generate_db.seen_template_keys.clear()
         generate_db.batch_data.clear()
+
+    def assert_rows_have_unsolved_blanks(self, rows):
+        for row in rows:
+            question, answer = row[3], row[8]
+            self.assertRegex(question, r"(?<!_)___(?!_)")
+            self.assertIsNone(
+                re.search(rf"(?<!\w){re.escape(answer)}(?!\w)", question, re.IGNORECASE),
+                f"The answer {answer!r} is already printed in {question!r}",
+            )
 
     def test_duration_markers_match_the_verb_aspect(self):
         questions = generate_parametric_questions(count_a2=90, count_b1=0, seed=4)
@@ -55,13 +65,48 @@ class QuestionGenerationTests(unittest.TestCase):
         generate_db.generate_entry_a2_b1()
         questions = [row[3] for row in generate_db.batch_data]
 
-        self.assertIn("Choisissez le bon verbe : J'___ un livre intéressant.", questions)
-        self.assertIn("Mettez au passé composé (manger) : Hier soir, j'___ rapidement.", questions)
-        self.assertFalse(any("Je ___ un livre intéressant" in question for question in questions))
+        self.assertIn(
+            "Choisissez la forme verbale adaptée au contexte : "
+            "J'___ accès au dossier complet avant la séance de consultation.",
+            questions,
+        )
+        self.assertIn(
+            "Mettez au passé composé (manger) : "
+            "Lors de la séance de consultation, j'___ un repas léger avant le début des échanges.",
+            questions,
+        )
         self.assertFalse(any("j' ___" in question for question in questions))
         for row in generate_db.batch_data:
             self.assertIn(row[8], row[4:8])
             self.assertTrue(row[9])
+        self.assert_rows_have_unsolved_blanks(generate_db.batch_data)
+
+    def test_a2_b1_entry_context_and_explanations_fit_the_targeted_tense(self):
+        generate_db.generate_entry_a2_b1()
+        entry_rows = [
+            row for row in generate_db.batch_data if row[0] == "A2_B1_ENTRY"
+        ]
+        self.assertGreaterEqual(len(entry_rows), 8)
+
+        exam_context = (
+            "consultation",
+            "dossier",
+            "répercussions",
+            "comité",
+            "soumissions",
+            "réorganisation",
+            "résidents",
+        )
+        for row in entry_rows:
+            question, answer, explanation = row[3], row[8], row[9].casefold()
+            self.assertTrue(any(term in question.casefold() for term in exam_context))
+            if row[1] == "Passé Composé":
+                self.assertIn("passé composé", explanation)
+                self.assertIn("auxiliaire « avoir »", explanation)
+                self.assertIn("participe passé", explanation)
+            else:
+                self.assertIn("présent", explanation)
+            self.assertIn(answer.casefold(), explanation)
 
     def test_subjunctive_questions_use_elision_and_subject_specific_forms(self):
         generate_db.generate_entry_b1_b2()
@@ -186,6 +231,7 @@ class QuestionGenerationTests(unittest.TestCase):
             for row in rows:
                 self.assertIn(row[8], row[4:8])
                 self.assertTrue(row[9].strip())
+            self.assert_rows_have_unsolved_blanks(rows)
 
         past_report = next(
             row for row in rows_by_level["B2"]
@@ -193,6 +239,40 @@ class QuestionGenerationTests(unittest.TestCase):
         )
         self.assertEqual(past_report[8], "avait rendu")
         self.assertIn("plus-que-parfait", past_report[9])
+
+    def test_database_pools_keep_minimum_sizes_and_valid_blank_prompts(self):
+        root = Path(__file__).parents[1]
+        with sqlite3.connect(root / "tefaq_quebec.db") as conn:
+            rows = conn.execute(
+                """
+                SELECT level, category, template_id, question_text,
+                       option_a, option_b, option_c, option_d,
+                       correct_option, explanation
+                FROM questions
+                """
+            ).fetchall()
+
+        counts = Counter(row[0] for row in rows)
+        self.assertGreaterEqual(counts["B1"], 30)
+        self.assertGreaterEqual(counts["B2"], 35)
+        self.assert_rows_have_unsolved_blanks(rows)
+
+    def test_b2_reported_speech_explanations_match_the_answer_tense(self):
+        generate_db.generate_b2()
+        expected = {
+            "La porte-parole a indiqué": ("reprendraient", "conditionnel"),
+            "Le directeur a confirmé": ("avait rendu", "plus-que-parfait"),
+            "La ministre a rappelé": ("avait", "plus-que-parfait"),
+            "Le porte-parole a promis": ("fournirait", "conditionnel"),
+        }
+        rows = [
+            row for row in generate_db.batch_data
+            if row[1] == "Discours rapporté"
+        ]
+        for prompt, (answer, tense) in expected.items():
+            row = next(row for row in rows if prompt in row[3])
+            self.assertEqual(row[8], answer)
+            self.assertIn(tense, row[9].casefold())
 
     def test_session_draw_has_40_distinct_stems_and_capped_families(self):
         root = Path(__file__).parents[1]
