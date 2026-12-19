@@ -1,22 +1,25 @@
-import os
-import sqlite3
-import random
-import hashlib
 import base64
-from io import BytesIO
+import hashlib
+import os
+import random
+import sqlite3
 from datetime import datetime
+from io import BytesIO
+
 import pytz
 import streamlit as st
 import streamlit.components.v1 as components
 
 try:
     from gtts import gTTS
+
     GTTS_AVAILABLE = True
 except ImportError:
     GTTS_AVAILABLE = False
 
 try:
-    from assets.fred_card import render_fred_card, FRED_GREETING_FR
+    from assets.fred_card import FRED_GREETING_FR, render_fred_card
+
     FRED_CARD_AVAILABLE = True
 except Exception:
     FRED_CARD_AVAILABLE = False
@@ -24,6 +27,17 @@ except Exception:
         "Bonjour ! Moi, c’est Fred la marmotte, un vrai Québécois de souche. "
         "Je vais t’aider à réussir tes examens de français B2 dans la bonne humeur et simplement !"
     )
+
+try:
+    from assets.question_engine import (
+        build_session_quiz,
+        generate_parametric_questions,
+        load_question_bank,
+    )
+
+    QUESTION_ENGINE_AVAILABLE = True
+except Exception:
+    QUESTION_ENGINE_AVAILABLE = False
 
 # =====================================================================
 # 1. CONFIGURATION & STYLE CLASSIQUE SERIF (TEFAQ / TCF QUÉBEC)
@@ -36,6 +50,7 @@ st.set_page_config(
 )
 
 DB_PATH = "tefaq_quebec.db"
+QUESTIONS_BANK_PATH = "assets/questions_bank.json"
 QC_TZ = pytz.timezone("America/Toronto")
 
 CUSTOM_CSS = """
@@ -99,8 +114,15 @@ section[data-testid="stSidebar"] {
     margin-bottom: 10px;
     text-align: center;
 }
-.stat-value { font-size: 1.35rem; font-weight: 700; color: #7F1D1D; }
-.stat-label { font-size: 0.85rem; color: #574B41; }
+.stat-value {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #7F1D1D;
+}
+.stat-label {
+    font-size: 0.85rem;
+    color: #574B41;
+}
 .explanation-box {
     background-color: #F7F1E5;
     border-left: 5px solid #D97706;
@@ -112,6 +134,7 @@ section[data-testid="stSidebar"] {
 </style>
 """
 st.markdown(CUSTOM_CSS, unsafe_allow_html=True)
+
 
 # =====================================================================
 # 2. BASE DE DONNÉES SQLITE (DELETE + FULL) & AUTO-GÉNÉRATION
@@ -127,7 +150,8 @@ def get_db_connection():
 
 def ensure_adaptive_tables():
     conn = get_db_connection()
-    conn.execute("""
+    conn.execute(
+        """
         CREATE TABLE IF NOT EXISTS user_grammar_stats (
             user_id INTEGER NOT NULL,
             grammar_tag TEXT NOT NULL,
@@ -137,7 +161,8 @@ def ensure_adaptive_tables():
             mastery_score REAL DEFAULT 0.0,
             PRIMARY KEY (user_id, grammar_tag)
         )
-    """)
+        """
+    )
     conn.commit()
     conn.close()
 
@@ -145,7 +170,8 @@ def ensure_adaptive_tables():
 def ensure_database_ready():
     conn = get_db_connection()
     cur = conn.cursor()
-    cur.execute("""
+    cur.execute(
+        """
         CREATE TABLE IF NOT EXISTS users (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             username TEXT UNIQUE NOT NULL,
@@ -162,27 +188,33 @@ def ensure_database_ready():
             total_answered INTEGER DEFAULT 0,
             created_at TEXT
         )
-    """)
-    cur.execute("""
+        """
+    )
+    cur.execute(
+        """
         CREATE TABLE IF NOT EXISTS user_seen_questions (
             user_id INTEGER NOT NULL,
             question_id INTEGER NOT NULL,
             PRIMARY KEY (user_id, question_id)
         )
-    """)
+        """
+    )
     conn.commit()
     tbl = cur.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='questions'"
     ).fetchone()
     q_count = cur.execute("SELECT COUNT(*) FROM questions").fetchone()[0] if tbl else 0
     conn.close()
+
     if not tbl or q_count == 0:
         try:
             import generate_db
+
             with st.spinner("Génération initiale de la banque de questions TEFAQ / TCF Québec..."):
                 generate_db.main()
         except Exception as e:
             st.error(f"Impossible d'initialiser la base de questions via generate_db.py : {e}")
+
     ensure_adaptive_tables()
 
 
@@ -236,12 +268,15 @@ def register_user(username: str, password: str, current_stage: str = "b1"):
         today_qc = get_quebec_today_str()
         pw_hash = hash_password(password)
         cur = conn.cursor()
-        cur.execute("""
+        cur.execute(
+            """
             INSERT INTO users (
                 username, password_hash, current_stage, b1_lesson, b2_lesson,
                 syrup_liters, leaves_count, last_leaf_date, shield_active, created_at
             ) VALUES (?, ?, ?, 1, 1, 2.50, 5, ?, 0, ?)
-        """, (clean_user, pw_hash, current_stage, today_qc, datetime.now(QC_TZ).isoformat()))
+            """,
+            (clean_user, pw_hash, current_stage, today_qc, datetime.now(QC_TZ).isoformat()),
+        )
         conn.commit()
         new_id = cur.lastrowid
         row = conn.execute("SELECT * FROM users WHERE id = ?", (new_id,)).fetchone()
@@ -275,25 +310,28 @@ def login_user(username: str, password: str):
 
 def save_user_progress(user_data: dict):
     conn = get_db_connection()
-    conn.execute("""
+    conn.execute(
+        """
         UPDATE users
         SET current_stage = ?, b1_lesson = ?, b2_lesson = ?, syrup_liters = ?,
             leaves_count = ?, last_leaf_date = ?, shield_active = ?,
             streak_days = ?, total_correct = ?, total_answered = ?
         WHERE id = ?
-    """, (
-        user_data["current_stage"],
-        user_data["b1_lesson"],
-        user_data["b2_lesson"],
-        round(float(user_data["syrup_liters"]), 2),
-        int(user_data["leaves_count"]),
-        user_data["last_leaf_date"],
-        int(user_data["shield_active"]),
-        int(user_data["streak_days"]),
-        int(user_data["total_correct"]),
-        int(user_data["total_answered"]),
-        int(user_data["id"]),
-    ))
+        """,
+        (
+            user_data["current_stage"],
+            user_data["b1_lesson"],
+            user_data["b2_lesson"],
+            round(float(user_data["syrup_liters"]), 2),
+            int(user_data["leaves_count"]),
+            user_data["last_leaf_date"],
+            int(user_data["shield_active"]),
+            int(user_data["streak_days"]),
+            int(user_data["total_correct"]),
+            int(user_data["total_answered"]),
+            int(user_data["id"]),
+        ),
+    )
     conn.commit()
     conn.close()
     st.session_state["user_data"] = dict(user_data)
@@ -318,7 +356,8 @@ def update_grammar_mastery(user_id: int, grammar_tag: str, is_correct: bool):
         wrong = 0 if is_correct else 1
         right = 1 if is_correct else 0
         mastery = 0.2 if is_correct else 0.0
-    conn.execute("""
+    conn.execute(
+        """
         INSERT INTO user_grammar_stats (user_id, grammar_tag, streak_correct, wrong_count, right_count, mastery_score)
         VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(user_id, grammar_tag) DO UPDATE SET
@@ -326,7 +365,9 @@ def update_grammar_mastery(user_id: int, grammar_tag: str, is_correct: bool):
             wrong_count = excluded.wrong_count,
             right_count = excluded.right_count,
             mastery_score = excluded.mastery_score
-    """, (user_id, tag, streak, wrong, right, mastery))
+        """,
+        (user_id, tag, streak, wrong, right, mastery),
+    )
     conn.commit()
     conn.close()
 
@@ -341,15 +382,19 @@ for key, default_val in [
     ("current_stage", "b1"),
     ("recommended_stage", "b1"),
     ("fred_mood", "welcome"),
+    ("engine_seen_ids", []),
+    ("engine_weak_topics", []),
 ]:
     if key not in st.session_state:
         st.session_state[key] = default_val
 
 ensure_database_ready()
+
 if st.session_state["authenticated"] and st.session_state["user_id"] and not st.session_state["user_data"]:
     reloaded = load_user_by_id(st.session_state["user_id"])
     if reloaded:
         sync_user_to_session(reloaded)
+
 
 # =====================================================================
 # 3. BOUTEILLE DE SIROP D'ÉRABLE SVG & AUDIO CANADIEN ISOLÉ (gTTS tld="ca")
@@ -364,8 +409,7 @@ def render_syrup_bottle_svg(liters: float, max_liters: float = 5.0) -> str:
         <rect x="46" y="8" width="28" height="14" rx="3" fill="#7F1D1D"/>
         <rect x="49" y="22" width="22" height="24" fill="#F7F1E5" stroke="#5C4033" stroke-width="2.5"/>
         <path d="M 71 28 C 92 28, 92 54, 73 54" fill="none" stroke="#5C4033" stroke-width="4"/>
-        <path d="M 49 46 L 24 68 L 24 172 Q 24 182 34 182 L 86 182 Q 96 182 96 172 L 96 68 L 71 46 Z"
-              fill="#FAF6EE" stroke="#5C4033" stroke-width="2.5"/>
+        <path d="M 49 46 L 24 68 L 24 172 Q 24 182 34 182 L 86 182 Q 96 182 96 172 L 96 68 L 71 46 Z" fill="#FAF6EE" stroke="#5C4033" stroke-width="2.5"/>
         <clipPath id="bottleClip">
           <path d="M 49 48 L 26 69 L 26 171 Q 26 180 35 180 L 85 180 Q 94 180 94 171 L 94 69 L 71 48 Z"/>
         </clipPath>
@@ -408,6 +452,7 @@ def render_audio_player(text: str, question_key: str):
     else:
         st.caption(f"🔊 Audio indisponible pour cette question ({question_key}).")
 
+
 # =====================================================================
 # 4. FRED LA MARMOTTE — WEBP/GIF + PARCHEMIN + AUDIO FR-CA
 # =====================================================================
@@ -437,20 +482,39 @@ def render_fred_ui(mood: str = "welcome", auto_play: bool = False):
             f"<div class='explanation-box'><strong>📜 Fred la marmotte :</strong> « {phrase} »</div>",
             unsafe_allow_html=True,
         )
-        if os.path.exists(media_path):
-            st.image(media_path, use_container_width=True)
+    if os.path.exists(media_path):
+        st.image(media_path, use_container_width=True)
+
 
 # =====================================================================
-# 5. SÉLECTION ADAPTATIVE & DÉDUPLIQUÉE DES QUESTIONS
+# 5. SÉLECTION ADAPTATIVE (SQLITE + ENGINE / JSON / PARAMÉTRIQUE)
 # =====================================================================
+def _normalize_engine_item(item: dict) -> dict:
+    opts = list(item.get("options") or [])
+    ans_idx = int(item.get("answer_index", 0))
+    correct_opt = opts[ans_idx] if 0 <= ans_idx < len(opts) else (opts[0] if opts else "")
+    padded = (opts + ["", "", "", ""])[:4]
+    return {
+        "id": item.get("id", 0),
+        "level": item.get("level", "A2"),
+        "category": item.get("topic", "GENERAL"),
+        "question_text": item.get("question", ""),
+        "audio_text": item.get("question", ""),
+        "option_a": padded[0],
+        "option_b": padded[1],
+        "option_c": padded[2],
+        "option_d": padded[3],
+        "correct_option": correct_opt,
+        "explanation": item.get("explanation", ""),
+    }
+
+
 def fetch_session_questions(user_id: int | None, level_filter: str, count: int = 20):
     if not os.path.exists(DB_PATH):
         return []
     conn = get_db_connection()
     cur = conn.cursor()
-    tbl = cur.execute(
-        "SELECT name FROM sqlite_master WHERE type='table' AND name='questions'"
-    ).fetchone()
+    tbl = cur.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='questions'").fetchone()
     if not tbl:
         conn.close()
         return []
@@ -465,10 +529,7 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
         stats_map = {r["grammar_tag"]: dict(r) for r in stats_rows}
         seen_ids = {
             r["question_id"]
-            for r in cur.execute(
-                "SELECT question_id FROM user_seen_questions WHERE user_id = ?",
-                (user_id,),
-            ).fetchall()
+            for r in cur.execute("SELECT question_id FROM user_seen_questions WHERE user_id = ?", (user_id,)).fetchall()
         }
         rows = cur.execute(
             "SELECT * FROM questions WHERE level = ? ORDER BY RANDOM() LIMIT ?",
@@ -494,7 +555,8 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
         selected, used_templates, used_ids = [], set(), set()
         while len(selected) < count and weighted:
             candidates = [
-                (w, q) for (w, q) in weighted
+                (w, q)
+                for (w, q) in weighted
                 if q["id"] not in used_ids and (q.get("template_id") or f"q_{q['id']}") not in used_templates
             ]
             if not candidates:
@@ -528,8 +590,8 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
             used_templates.add(tpl)
             used_ids.add(item["id"])
             selected.append(item)
-        if len(selected) == count:
-            break
+            if len(selected) == count:
+                break
     return selected
 
 
@@ -540,6 +602,7 @@ def fetch_placement_40_questions():
     part_b1_b2 = fetch_session_questions(None, "B1_B2_ENTRY", count=10)
     if len(part_b1_b2) < 10:
         part_b1_b2 += fetch_session_questions(None, "B2", count=10 - len(part_b1_b2))
+
     combined, seen_tpl, seen_ids = [], set(), set()
     for q in part_a2_b1 + part_b1_b2:
         tpl = q.get("template_id") or f"q_{q['id']}"
@@ -547,6 +610,28 @@ def fetch_placement_40_questions():
             seen_tpl.add(tpl)
             seen_ids.add(q["id"])
             combined.append(q)
+
+    if len(combined) < 40 and QUESTION_ENGINE_AVAILABLE:
+        missing = 40 - len(combined)
+        bank = load_question_bank(QUESTIONS_BANK_PATH)
+        seed = random.randint(1, 10_000_000)
+        engine_items = build_session_quiz(
+            bank=bank,
+            seen_ids=st.session_state.get("engine_seen_ids", []),
+            weak_topics=st.session_state.get("engine_weak_topics", []),
+            n_a2=max(1, int(missing * 0.75)),
+            n_b1=max(0, missing - max(1, int(missing * 0.75))),
+            seed=seed,
+        )
+        if not engine_items:
+            engine_items = generate_parametric_questions(
+                count_a2=max(1, int(missing * 0.75)),
+                count_b1=max(0, missing - max(1, int(missing * 0.75))),
+                seed=seed,
+            )
+        for item in engine_items[:missing]:
+            combined.append(_normalize_engine_item(item))
+
     return combined[:40]
 
 
@@ -558,6 +643,7 @@ def mark_question_seen(user_id: int, question_id: int):
     )
     conn.commit()
     conn.close()
+
 
 # =====================================================================
 # 6. TEST DE PLACEMENT D'ENTRÉE (40 QUESTIONS AVANT INSCRIPTION) & AUTH
@@ -576,7 +662,7 @@ def render_guest_placement_test():
 
     q_list = st.session_state["guest_questions"]
     if not q_list:
-        st.error("Aucune question disponible. Vérifiez que `generate_db.py` a bien créé les questions.")
+        st.error("Aucune question disponible. Vérifiez que `generate_db.py` ou `assets/questions_bank.json` est présent.")
         if st.button("Retour à l'accueil"):
             st.session_state["guest_placement_active"] = False
             st.rerun()
@@ -618,6 +704,8 @@ def render_guest_placement_test():
         ("C", curr_q["option_c"]),
         ("D", curr_q["option_d"]),
     ]:
+        if not opt_text:
+            continue
         if st.button(
             f"{letter}. {opt_text}",
             key=f"g_opt_{idx}_{letter}",
@@ -626,8 +714,16 @@ def render_guest_placement_test():
         ):
             st.session_state["guest_answered"] = True
             st.session_state["guest_selected_opt"] = opt_text
-            if opt_text == curr_q["correct_option"]:
+            is_correct = opt_text == curr_q["correct_option"]
+            if is_correct:
                 st.session_state["guest_score"] += 1
+            else:
+                topic = curr_q.get("category") or "GENERAL"
+                if topic not in st.session_state["engine_weak_topics"]:
+                    st.session_state["engine_weak_topics"].append(topic)
+            qid = curr_q.get("id")
+            if qid is not None and qid not in st.session_state["engine_seen_ids"]:
+                st.session_state["engine_seen_ids"].append(qid)
             st.rerun()
 
     if st.session_state.get("guest_answered"):
@@ -637,6 +733,9 @@ def render_guest_placement_test():
             st.success(f"✅ Bonne réponse : **{correct}**")
         else:
             st.error(f"❌ Mauvaise réponse ({selected}). Attendu : **{correct}**")
+        if curr_q.get("explanation"):
+            with st.expander("Explication", expanded=True):
+                st.write(curr_q["explanation"])
         if st.button("Question suivante ➡️", use_container_width=True):
             st.session_state["guest_index"] += 1
             st.session_state["guest_answered"] = False
@@ -694,6 +793,7 @@ def render_auth_screen():
                     else:
                         st.error(msg)
 
+
 # =====================================================================
 # 7. INTERFACE PRINCIPALE D'ENTRAÎNEMENT
 # =====================================================================
@@ -702,11 +802,14 @@ def start_new_session(user: dict):
     if stage == "b1":
         q_list = fetch_session_questions(user["id"], "B1", count=20)
     elif stage == "b1_b2_exam":
-        q_list = fetch_session_questions(user["id"], "B1_B2_ENTRY", count=20) or fetch_session_questions(user["id"], "B2", count=20)
+        q_list = fetch_session_questions(user["id"], "B1_B2_ENTRY", count=20) or fetch_session_questions(
+            user["id"], "B2", count=20
+        )
     elif stage == "b2":
         q_list = fetch_session_questions(user["id"], "B2", count=20)
     else:
         q_list = fetch_session_questions(user["id"], "B2", count=25)
+
     st.session_state["quiz_questions"] = q_list
     st.session_state["quiz_index"] = 0
     st.session_state["quiz_score"] = 0
@@ -723,6 +826,7 @@ def render_main_app():
         st.session_state["authenticated"] = False
         st.rerun()
         return
+
     user = refresh_daily_leaves(user)
     st.session_state["user_data"] = user
 
@@ -801,7 +905,7 @@ def render_main_app():
             st.session_state["quiz_answered"] = True
             st.session_state["quiz_selected_opt"] = opt_text
             user["total_answered"] += 1
-            is_correct = (opt_text == curr_q["correct_option"])
+            is_correct = opt_text == curr_q["correct_option"]
             if is_correct:
                 st.session_state["quiz_score"] += 1
                 st.session_state["fred_mood"] = "correct"
@@ -831,6 +935,7 @@ def render_main_app():
             st.session_state["quiz_answered"] = False
             st.session_state["quiz_selected_opt"] = None
             st.rerun()
+
 
 # =====================================================================
 # 8. POINT D'ENTRÉE
