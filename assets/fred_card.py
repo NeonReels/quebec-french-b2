@@ -59,6 +59,19 @@ def _resolve_fred_media(media_path: str) -> Path | None:
     return None
 
 
+def _resolve_fred_end_image() -> Path | None:
+    candidates = [
+        Path("assets/freddy_end.jpg"),
+        Path("assets/freddy_end.jpeg"),
+        Path("assets/freddy_end.png"),
+        Path("assets/freddy_end.webp"),
+    ]
+    for p in candidates:
+        if p.exists() and p.is_file():
+            return p
+    return None
+
+
 @st.cache_data(show_spinner=False)
 def _media_to_data_uri(path_str: str) -> tuple[str, str]:
     p = Path(path_str)
@@ -125,10 +138,17 @@ def render_fred_card(
 
     mp3_b64 = _synth_fred_male_mp3_b64(body_fr) if show_video else ""
     media = _resolve_fred_media(video_path) if show_video else None
-    data_uri = ""
+    end_media = _resolve_fred_end_image() if show_video else None
+
+    anim_uri = ""
     if media is not None and media.suffix.lower() in {".webp", ".gif", ".png", ".jpg", ".jpeg"}:
         mime, b64 = _media_to_data_uri(str(media))
-        data_uri = f"data:{mime};base64,{b64}"
+        anim_uri = f"data:{mime};base64,{b64}"
+
+    end_uri = anim_uri
+    if end_media is not None:
+        mime_e, b64_e = _media_to_data_uri(str(end_media))
+        end_uri = f"data:{mime_e};base64,{b64_e}"
 
     safe_text = (
         body_fr.replace("\\", "\\\\")
@@ -161,15 +181,6 @@ def render_fred_card(
             height: auto;
             border-radius: 12px;
             border: 1.5px solid #c49a5a;
-            transition: opacity 0.25s ease, transform 0.25s ease;
-        }}
-        #fred-anim-img.speaking {{
-            opacity: 1;
-            transform: scale(1.01);
-        }}
-        #fred-anim-img.paused {{
-            opacity: 0.72;
-            transform: scale(0.99);
         }}
         #fred-status {{
             text-align: center;
@@ -193,12 +204,14 @@ def render_fred_card(
                     🔇 Mute
                 </button>
             </div>
-            <div id="fred-anim-box" style="display:{"block" if data_uri else "none"};width:100%;max-width:420px;">
-                <img id="fred-anim-img" class="paused" src="{data_uri}" alt="Fred la marmotte" />
-                <div id="fred-status">⏸ En pause</div>
+            <div id="fred-anim-box" style="display:{"block" if anim_uri else "none"};width:100%;max-width:420px;">
+                <img id="fred-anim-img" src="{end_uri}" alt="Fred la marmotte" />
+                <div id="fred-status">Commençons !</div>
             </div>
         </div>
         <script>
+        const ANIM_URI = "{anim_uri}";
+        const END_URI = "{end_uri}";
         const audioEl = document.getElementById("fred-audio");
         const imgEl = document.getElementById("fred-anim-img");
         const statusEl = document.getElementById("fred-status");
@@ -207,11 +220,10 @@ def render_fred_card(
 
         function setSpeakingUI(speaking) {{
             if (imgEl) {{
-                imgEl.classList.toggle("speaking", speaking);
-                imgEl.classList.toggle("paused", !speaking);
+                imgEl.src = speaking ? ANIM_URI : END_URI;
             }}
             if (statusEl) {{
-                statusEl.textContent = speaking ? "🎙️ Fred parle..." : "⏸ Terminé / en pause";
+                statusEl.textContent = speaking ? "🎙️ Fred parle..." : "Commençons !";
             }}
         }}
 
@@ -278,5 +290,5 @@ def render_fred_card(
         }}
         </script>
         """,
-        height=580 if data_uri else 76,
+        height=620 if anim_uri else 76,
     )
