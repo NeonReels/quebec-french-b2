@@ -39,28 +39,33 @@ def generate_parametric_questions(
     questions: list[dict[str, Any]] = []
     qid = 10000
 
-    subjects_a2 = [
-        ("Marc", "a acheté"),
-        ("Claire", "a préparé"),
-        ("Nous", "avons visité"),
-        ("Tu", "as réservé"),
-    ]
-    durations = [
-        ("depuis trois ans", "depuis", "L’action a commencé dans le passé et se poursuit au présent."),
-        ("pendant deux semaines", "pendant", "La durée est délimitée et correspond à une période complète."),
-        ("il y a cinq jours", "il y a", "L’expression situe un événement à un moment précis du passé."),
+    duration_questions = [
+        (
+            "Marc a acheté ce billet ___ trois ans.",
+            "il y a",
+            "« Il y a trois ans » situe l’achat à un moment précis du passé.",
+        ),
+        (
+            "Claire a travaillé à Montréal ___ deux ans, puis elle a déménagé.",
+            "pendant",
+            "« Pendant deux ans » indique une durée achevée dans le passé.",
+        ),
+        (
+            "Nous habitons à Québec ___ cinq ans.",
+            "depuis",
+            "« Depuis cinq ans » indique une situation commencée dans le passé et toujours en cours; le présent est donc utilisé.",
+        ),
     ]
     for _ in range(count_a2):
         qid += 1
-        name, verb = rng.choice(subjects_a2)
-        phrase, correct, exp = rng.choice(durations)
-        options = [correct] + [d for _, d, _ in durations if d != correct]
+        prompt, correct, exp = rng.choice(duration_questions)
+        options = [correct, *[marker for marker in ("depuis", "il y a", "pendant") if marker != correct]]
         rng.shuffle(options)
         questions.append({
             "id": qid,
             "level": "A2",
             "topic": "Temps et durée",
-            "question": f"{name} {verb} ce billet {phrase.replace(correct, '___')}.",
+            "question": prompt,
             "options": options,
             "answer_index": options.index(correct),
             "explanation": exp,

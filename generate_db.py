@@ -157,8 +157,8 @@ def generate_entry_a2_b1():
                     q,
                     forms,
                     ans,
-                    f"Au passé composé avec 'avoir', la forme correcte est '{ans}'.",
-                    "Accordez l'auxiliaire « avoir » avec le sujet.",
+                    f"Au passé composé, l'auxiliaire « avoir » se conjugue avec le sujet : « {ans} ».",
+                    "Conjuguez l'auxiliaire « avoir » avec le sujet.",
                 ):
                     count += 1
     return count
@@ -199,14 +199,18 @@ def generate_entry_b1_b2():
             for end in ends:
                 if count >= 150:
                     return count
-                q = f"Conjuguez correctement ({inf}) : {trig} ___ {end}"
+                subject = subj_f.split(" ", 1)[0]
+                question_trigger = trig[:-3] + "qu'" if subject in {"il", "elle"} and trig.endswith("que") else trig
+                subject_prefix = subject if question_trigger.endswith("'") else f" {subject}"
+                forms = [form.split(" ", 1)[1] for form in (subj_f, ind_f, fut_f, imp_f)]
+                q = f"Conjuguez correctement ({inf}) : {question_trigger}{subject_prefix} ___ {end}"
                 if add_q(
                     "B1_B2_ENTRY",
                     "Subjonctif Présent",
                     "ENTRY_B1_SUBJ",
                     q,
-                    [subj_f, ind_f, fut_f, imp_f],
-                    subj_f,
+                    forms,
+                    forms[0],
                     f"L'expression '{trig}' exige le subjonctif ({subj_f}).",
                     "Cette locution déclenche le subjonctif présent.",
                 ):
@@ -225,45 +229,65 @@ def get_b1_pools():
         "à Sherbrooke", "au Saguenay", "à Trois-Rivières", "en Estrie",
         "à la SAAQ", "à la RAMQ", "au cégep", "à l'université",
     ]
-    b1_connectors = [
-        ("bien que", "malgré", "à cause de", "grâce à", "Subjonctif / Concession", "« Bien que » introduit une proposition avec un verbe conjugué au subjonctif."),
-        ("puisque", "donc", "cependant", "pour que", "Cause évidente", "« Puisque » exprime une cause connue ou évidente."),
-        ("afin que", "parce que", "tandis que", "dès que", "But", "« Afin que » exprime le but et demande le subjonctif."),
-        ("tandis que", "pendant", "enfin", "sinon", "Opposition", "« Tandis que » marque une opposition simultanée entre deux faits."),
-        ("à condition que", "sauf si", "même si", "alors que", "Condition", "« À condition que » exprime une condition nécessaire suivie du subjonctif."),
+    b1_templates = [
+        (
+            "bien que",
+            "{time}, ___ la météo soit incertaine, {actor} {place} maintient la sortie.",
+            ["bien que", "parce que", "malgré", "pendant"],
+            "Subjonctif / Concession",
+            "« Bien que » introduit une concession et se construit avec le subjonctif (« soit »).",
+        ),
+        (
+            "puisque",
+            "{time}, ___ le bureau est fermé, {actor} {place} reporte sa visite.",
+            ["puisque", "bien que", "malgré", "pendant"],
+            "Cause évidente",
+            "« Puisque » introduit une cause présentée comme connue et se construit ici avec l’indicatif (« est »).",
+        ),
+        (
+            "afin que",
+            "{time}, {actor} {place} prolonge les heures d’ouverture, ___ les résidents puissent renouveler leur carte.",
+            ["afin que", "parce que", "malgré", "pendant"],
+            "But",
+            "« Afin que » exprime le but et se construit avec le subjonctif (« puissent »).",
+        ),
+        (
+            "tandis que",
+            "{time}, {actor} {place} prend l’autobus, ___ sa collègue marche jusqu’au travail.",
+            ["tandis que", "à cause de", "malgré", "pendant"],
+            "Opposition",
+            "« Tandis que » relie ici deux propositions à l’indicatif et marque leur opposition.",
+        ),
+        (
+            "à condition que",
+            "{time}, {actor} {place} pourra renouveler sa carte, ___ le demandeur présente une preuve d’adresse.",
+            ["à condition que", "grâce à", "malgré", "pendant"],
+            "Condition",
+            "« À condition que » exprime une condition nécessaire et se construit avec le subjonctif.",
+        ),
     ]
-    b1_scenarios = [
-        ("doive renouveler sa carte d'assurance maladie", "il fasse très froid dehors", "la tempête de neige continue"),
-        ("veuille obtenir un permis de conduire québécois", "les transports en commun soient en grève", "le trafic sur le pont soit dense"),
-        ("cherche un logement quatre et demi", "le loyer augmente chaque année", "le quartier soit très animé"),
-        ("prépare son dossier d'immigration", "les délais de traitement soient longs", "tous les documents soient prêts"),
-        ("travaille dans une entreprise locale", "l'hiver québécois dure plusieurs mois", "le télétravail soit autorisé"),
-        ("étudie le français au cégep", "la session d'automne commence bientôt", "les cours soient intensifs"),
-    ]
-    return qc_actors, qc_places, b1_connectors, b1_scenarios
+    return qc_actors, qc_places, b1_templates
 
 
 def generate_b1(limit=3000):
-    actors, places, connectors, scenarios = get_b1_pools()
+    actors, places, templates = get_b1_pools()
     times_b1 = ["ce matin", "cette semaine", "cet hiver", "au printemps", "en automne", "aujourd'hui"]
     count = 0
     for act in actors:
         for pl in places:
-            for conn, d1, d2, d3, topic, exp in connectors:
-                for clause1, clause2, clause3 in scenarios:
-                    for tm in times_b1:
-                        if count >= limit:
-                            return count
-                        q_text = f"Complétez : {tm.capitalize()}, {act.lower()} {pl} {clause1}, ___ {clause2}."
-                        audio = f"{tm.capitalize()}, {act.lower()} {pl} {clause1}, {conn} {clause2}."
-                        if add_q("B1", topic, "B1_QC_CONN", q_text, [conn, d1, d2, d3], conn, exp, f"Catégorie : {topic}.", audio):
-                            count += 1
-                        if count >= limit:
-                            return count
-                        q_text2 = f"Choisissez le mot juste : {act} {pl} {clause1}, ___ {clause3} ({tm})."
-                        audio2 = f"{act} {pl} {clause1}, {conn} {clause3} {tm}."
-                        if add_q("B1", topic, "B1_QC_CTX", q_text2, [conn, d1, d2, d3], conn, exp, f"Catégorie : {topic}.", audio2):
-                            count += 1
+            for conn, template, options, topic, exp in templates:
+                for tm in times_b1:
+                    if count >= limit:
+                        return count
+                    q_text = "Complétez : " + template.format(
+                        time=tm.capitalize(), actor=act.lower(), place=pl
+                    )
+                    audio = q_text.replace("___", conn)
+                    if add_q(
+                        "B1", topic, "B1_QC_CONN", q_text, options, conn, exp,
+                        f"Catégorie : {topic}.", audio
+                    ):
+                        count += 1
     return count
 
 
@@ -280,44 +304,65 @@ def get_b2_pools():
         "face à la pénurie de main-d'œuvre qualifiée", "durant les négociations collectives",
         "à la suite des recommandations de l'OQLF", "concernant les infrastructures de transport collectif",
     ]
-    b2_structures = [
-        ("pourvu que", "sans que", "de crainte que", "à moins que", "Subjonctif & Nuances B2", "« Pourvu que » exprime une condition indispensable accompagnée du subjonctif."),
-        ("quoique", "alors que", "tandis que", "dès lors que", "Concession soutenue", "« Quoique » (en un mot) signifie « bien que » et régit le subjonctif."),
-        ("en revanche", "par conséquent", "en outre", "de surcroît", "Articulateurs logiques", "« En revanche » introduit une opposition ou une compensation nuancée."),
-        ("de surcroît", "néanmoins", "toutefois", "en définitive", "Addition formelle", "« De surcroît » ajoute un argument supplémentaire dans un registre soutenu."),
-        ("faute de quoi", "sans quoi", "auquel cas", "duquel", "Pronoms & Locutions", "« Faute de quoi » signifie « si cela n'est pas fait » dans un contexte administratif."),
+    b2_templates = [
+        (
+            "pourvu que",
+            "{time}, {subject} a exigé une révision approfondie {context}, ___ les objectifs soient atteints d’ici l’automne.",
+            ["pourvu que", "sans que", "de crainte que", "à moins que"],
+            "Subjonctif & Nuances B2",
+            "« Pourvu que » exprime ici une condition indispensable et se construit avec le subjonctif (« soient »).",
+        ),
+        (
+            "quoique",
+            "{time}, ___ les investissements publics soient maintenus, {subject} a préconisé une approche pragmatique {context}.",
+            ["quoique", "puisque", "même si", "en raison de"],
+            "Concession soutenue",
+            "« Quoique » signifie « bien que » et se construit avec le subjonctif (« soient »).",
+        ),
+        (
+            "en revanche",
+            "{time}, {subject} a annoncé une baisse des dépenses {context} ; ___, les coûts ont continué d’augmenter.",
+            ["en revanche", "à condition que", "malgré", "afin que"],
+            "Articulateurs logiques",
+            "« En revanche » introduit une opposition entre la baisse annoncée et la hausse des coûts.",
+        ),
+        (
+            "de surcroît",
+            "{time}, {subject} a présenté un rapport {context} ; ___, des mesures supplémentaires ont été proposées.",
+            ["de surcroît", "à moins que", "en raison de", "quoique"],
+            "Addition formelle",
+            "« De surcroît » ajoute un élément supplémentaire à l’information précédente.",
+        ),
+        (
+            "faute de quoi",
+            "{time}, {subject} doit respecter les échéances {context}, ___ les services risquent d’être interrompus.",
+            ["faute de quoi", "malgré", "à condition que", "en raison de"],
+            "Pronoms & Locutions",
+            "« Faute de quoi » annonce la conséquence négative si l’échéance n’est pas respectée.",
+        ),
     ]
-    b2_clauses = [
-        ("a souligné l'importance de la concertation", "les objectifs soient atteints d'ici l'automne", "les budgets demeurent strictement encadrés"),
-        ("a préconisé une approche pragmatique", "les parties prenantes parviennent à un consensus", "la productivité connaisse une hausse durable"),
-        ("a mis en garde contre les retards", "les investissements publics soient maintenus", "la transparence administrative soit garantie"),
-        ("a salué les initiatives locales", "les normes environnementales soient respectées", "le financement demeure accessible aux PME"),
-        ("a exigé une révision approfondie", "les délais réglementaires puissent être réduits", "les citoyens bénéficient de services efficaces"),
-    ]
-    return b2_subjects, b2_contexts, b2_structures, b2_clauses
+    return b2_subjects, b2_contexts, b2_templates
 
 
 def generate_b2(limit=3000):
-    subjects, contexts, structures, clauses = get_b2_pools()
+    subjects, contexts, templates = get_b2_pools()
     times_b2 = ["hier matin", "cette semaine", "récemment", "ce trimestre", "lundi dernier", "au cours du mois"]
     count = 0
     for subj in subjects:
         for ctx in contexts:
-            for conn, d1, d2, d3, topic, exp in structures:
-                for main_act, res1, res2 in clauses:
-                    for tm in times_b2:
-                        if count >= limit:
-                            return count
-                        q1 = f"Complétez le discours ({tm}) : {subj} {main_act} {ctx}, ___ {res1}."
-                        aud1 = f"{tm.capitalize()}, {subj.lower()} {main_act} {ctx}, {conn} {res1}."
-                        if add_q("B2", topic, "B2_PRO_MEDIA", q1, [conn, d1, d2, d3], conn, exp, f"Registre soutenu : {topic}.", aud1):
-                            count += 1
-                        if count >= limit:
-                            return count
-                        q2 = f"Sélectionnez l'articulateur approprié : {subj} {main_act} ({tm}) {ctx}, ___ {res2}."
-                        aud2 = f"{subj} {main_act} {tm} {ctx}, {conn} {res2}."
-                        if add_q("B2", topic, "B2_ADV_GRAM", q2, [conn, d1, d2, d3], conn, exp, f"Registre soutenu : {topic}.", aud2):
-                            count += 1
+            for conn, template, options, topic, exp in templates:
+                for tm in times_b2:
+                    if count >= limit:
+                        return count
+                    q_text = "Complétez le discours : " + template.format(
+                        time=tm.capitalize(), subject=subj.lower(), context=ctx
+                    )
+                    audio = q_text.replace("___", conn)
+                    if add_q(
+                        "B2", topic, "B2_PRO_MEDIA", q_text, options, conn, exp,
+                        f"Registre soutenu : {topic}.", audio
+                    ):
+                        count += 1
     return count
 
 
