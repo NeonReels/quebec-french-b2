@@ -175,12 +175,32 @@ def render_fred_card(
     components.html(
         f"""
         <style>
-        #fred-anim-img {{
-            display: block;
+        .fred-stage {{
+            position: relative;
             width: 100%;
-            height: auto;
+            max-width: 420px;
+            height: 500px;
             border-radius: 12px;
             border: 1.5px solid #c49a5a;
+            overflow: hidden;
+            background: #f7f1e5;
+        }}
+        .fred-layer {{
+            position: absolute;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            opacity: 0;
+            transition: opacity 0.7s ease-in-out, transform 0.7s ease-in-out;
+            pointer-events: none;
+        }}
+        .fred-layer.active {{
+            opacity: 1;
+            transform: scale(1);
+        }}
+        .fred-layer:not(.active) {{
+            transform: scale(1.015);
         }}
         #fred-status {{
             text-align: center;
@@ -205,22 +225,33 @@ def render_fred_card(
                 </button>
             </div>
             <div id="fred-anim-box" style="display:{"block" if anim_uri else "none"};width:100%;max-width:420px;">
-                <img id="fred-anim-img" src="{end_uri}" alt="Fred la marmotte" />
+                <div class="fred-stage">
+                    <img id="fred-anim-img" class="fred-layer" src="{anim_uri}" alt="Fred animation" />
+                    <img id="fred-end-img" class="fred-layer active" src="{end_uri}" alt="Commençons !" />
+                </div>
                 <div id="fred-status">Commençons !</div>
             </div>
         </div>
         <script>
         const ANIM_URI = "{anim_uri}";
-        const END_URI = "{end_uri}";
         const audioEl = document.getElementById("fred-audio");
-        const imgEl = document.getElementById("fred-anim-img");
+        const animImg = document.getElementById("fred-anim-img");
+        const endImg = document.getElementById("fred-end-img");
         const statusEl = document.getElementById("fred-status");
         const muteBtn = document.getElementById("fred-mute-btn");
         let isMuted = false;
 
         function setSpeakingUI(speaking) {{
-            if (imgEl) {{
-                imgEl.src = speaking ? ANIM_URI : END_URI;
+            if (animImg && endImg) {{
+                if (speaking && ANIM_URI) {{
+                    animImg.src = "";
+                    animImg.src = ANIM_URI;
+                    animImg.classList.add("active");
+                    endImg.classList.remove("active");
+                }} else {{
+                    endImg.classList.add("active");
+                    animImg.classList.remove("active");
+                }}
             }}
             if (statusEl) {{
                 statusEl.textContent = speaking ? "🎙️ Fred parle..." : "Commençons !";
@@ -290,5 +321,5 @@ def render_fred_card(
         }}
         </script>
         """,
-        height=620 if anim_uri else 76,
+        height=610 if anim_uri else 76,
     )
