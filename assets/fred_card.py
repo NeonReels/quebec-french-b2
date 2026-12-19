@@ -22,27 +22,34 @@ FRED_GREETING_FR = (
     "Je vais t’aider à réussir tes examens de français B2 dans la bonne humeur et simplement !"
 )
 
+MALE_VOICES_FR_CA = [
+    "fr-CA-AntoineNeural",
+    "fr-CA-JeanNeural",
+    "fr-FR-HenriNeural",
+]
+
 
 @st.cache_data(show_spinner=False, max_entries=200)
-def _synth_edge_tts_mp3_b64(text: str, voice: str = "fr-CA-AntoineNeural") -> str:
+def _synth_fred_mp3_b64(text: str) -> str:
     if not text.strip():
         return ""
 
     if EDGE_TTS_AVAILABLE:
-        async def _run():
-            communicate = edge_tts.Communicate(text=text, voice=voice, rate="-4%", pitch="-4Hz")
-            buf = BytesIO()
-            async for chunk in communicate.stream():
-                if chunk["type"] == "audio":
-                    buf.write(chunk["data"])
-            return buf.getvalue()
+        for voice in MALE_VOICES_FR_CA:
+            async def _run(v=voice):
+                communicate = edge_tts.Communicate(text=text, voice=v, rate="-6%", pitch="-14Hz")
+                buf = BytesIO()
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        buf.write(chunk["data"])
+                return buf.getvalue()
 
-        try:
-            audio_bytes = asyncio.run(_run())
-            if audio_bytes:
-                return base64.b64encode(audio_bytes).decode("utf-8")
-        except Exception:
-            pass
+            try:
+                audio_bytes = asyncio.run(_run())
+                if audio_bytes:
+                    return base64.b64encode(audio_bytes).decode("utf-8")
+            except Exception:
+                continue
 
     if GTTS_AVAILABLE:
         try:
@@ -135,7 +142,7 @@ def render_fred_card(
         unsafe_allow_html=True,
     )
 
-    mp3_b64 = _synth_edge_tts_mp3_b64(body_fr) if show_video else ""
+    mp3_b64 = _synth_fred_mp3_b64(body_fr) if show_video else ""
     media = _resolve_fred_media(video_path) if show_video else None
     img_tag = ""
     if media is not None:
@@ -144,7 +151,8 @@ def render_fred_card(
             mime, b64 = _media_to_data_uri(str(media))
             img_tag = (
                 f'<img id="fred-anim-img" src="data:{mime};base64,{b64}" alt="Fred la marmotte" '
-                f'style="display:block;max-width:420px;width:100%;height:auto;margin:0 auto;border-radius:12px;border:1.5px solid #c49a5a;" />'
+                f'class="fred-img-idle" '
+                f'style="display:block;max-width:420px;width:100%;height:auto;margin:0 auto;border-radius:12px;border:1.5px solid #c49a5a;transition:transform 0.35s ease,filter 0.35s ease;" />'
             )
 
     safe_text = (
@@ -171,6 +179,16 @@ def render_fred_card(
 
     components.html(
         f"""
+        <style>
+        .fred-img-speaking {{
+            transform: scale(1.015);
+            box-shadow: 0 8px 20px rgba(127, 29, 29, 0.22);
+        }}
+        .fred-img-idle {{
+            transform: scale(1);
+            filter: saturate(0.92);
+        }}
+        </style>
         <div style="display:flex;flex-direction:column;gap:10px;">
             <div style="display:flex;align-items:center;gap:8px;">
                 {audio_html}
@@ -186,43 +204,62 @@ def render_fred_card(
         </div>
         <script>
         const audioEl = document.getElementById("fred-audio");
-        const animBox = document.getElementById("fred-anim-box");
+        const imgEl = document.getElementById("fred-anim-img");
         const muteBtn = document.getElementById("fred-mute-btn");
         let isMuted = false;
+
+        function setSpeakingState(speaking) {{
+            if (!imgEl) return;
+            imgEl.classList.toggle("fred-img-speaking", speaking);
+            imgEl.classList.toggle("fred-img-idle", !speaking);
+        }}
 
         function syncMuteLabel() {{
             if (!muteBtn) return;
             muteBtn.textContent = isMuted ? "🔊 Unmute" : "🔇 Mute";
         }}
 
+        function pickMaleVoice() {{
+            const voices = window.speechSynthesis.getVoices() || [];
+            const maleHints = ["antoine", "jean", "thomas", "daniel", "henri", "paul", "male", "homme"];
+            return (
+                voices.find(v => v.lang.toLowerCase().startsWith("fr-ca") && maleHints.some(h => v.name.toLowerCase().includes(h))) ||
+                voices.find(v => v.lang.toLowerCase().startsWith("fr") && maleHints.some(h => v.name.toLowerCase().includes(h))) ||
+                voices.find(v => v.lang.toLowerCase().startsWith("fr")) ||
+                null
+            );
+        }}
+
         function speakBrowserTTS() {{
             if (!("speechSynthesis" in window)) return;
             window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance("{safe_text}");
+            const voice = pickMaleVoice();
+            if (voice) utter.voice = voice;
             utter.lang = "fr-CA";
+            utter.pitch = 0.72;
+            utter.rate = 0.95;
             utter.volume = isMuted ? 0 : 1;
-            utter.onstart = () => {{ if (animBox) animBox.style.display = "block"; }};
-            utter.onend = () => {{ if (animBox) animBox.style.display = "none"; }};
+            utter.onstart = () => setSpeakingState(true);
+            utter.onend = () => setSpeakingState(false);
+            utter.onerror = () => setSpeakingState(false);
             window.speechSynthesis.speak(utter);
         }}
 
         function toggleFredMute() {{
             isMuted = !isMuted;
             if (audioEl) audioEl.muted = isMuted;
-            if (isMuted && "speechSynthesis" in window) window.speechSynthesis.cancel();
+            if (isMuted && "speechSynthesis" in window) {{
+                window.speechSynthesis.cancel();
+                setSpeakingState(false);
+            }}
             syncMuteLabel();
         }}
 
         if (audioEl) {{
-            audioEl.addEventListener("play", () => {{
-                if (animBox) animBox.style.display = "block";
-            }});
-            audioEl.addEventListener("ended", () => {{
-                if (animBox) animBox.style.display = "none";
-            }});
-            audioEl.addEventListener("pause", () => {{
-                if (audioEl.ended && animBox) animBox.style.display = "none";
-            }});
+            audioEl.addEventListener("play", () => setSpeakingState(true));
+            audioEl.addEventListener("ended", () => setSpeakingState(false));
+            audioEl.addEventListener("pause", () => setSpeakingState(false));
             if ({str(bool(auto_play)).lower()}) {{
                 audioEl.play().catch(() => {{}});
             }}
