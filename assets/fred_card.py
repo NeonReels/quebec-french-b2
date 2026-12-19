@@ -63,8 +63,7 @@ def speak_fred_fr(text: str = FRED_GREETING_FR, auto_play: bool = False):
     )
     auto_js = (
         "window.addEventListener('load', () => setTimeout(speakFred, 400));"
-        if auto_play
-        else ""
+        if auto_play else ""
     )
     components.html(
         f"""
@@ -97,12 +96,24 @@ def speak_fred_fr(text: str = FRED_GREETING_FR, auto_play: bool = False):
     )
 
 
+def _resolve_fred_media(media_path: str) -> Path | None:
+    candidates = [
+        Path(media_path),
+        Path("assets/freddy.webp"),
+        Path("assets/freddy.gif"),
+    ]
+    for p in candidates:
+        if p.exists() and p.is_file():
+            return p
+    return None
+
+
 def render_fred_card(
     title: str = "📜 Fred la marmotte",
     body_fr: str = FRED_GREETING_FR,
     vocab_5: list[str] | None = None,
     grammar_2: list[str] | None = None,
-    video_path: str = "assets/freddy.mp4",
+    video_path: str = "assets/freddy.webp",
     auto_play: bool = False,
     show_video: bool = True,
 ):
@@ -118,26 +129,10 @@ def render_fred_card(
             font-family: "Lora", Georgia, "Times New Roman", serif;
             color: #3a2410;
         }
-        .parchment-title {
-            font-weight: 700;
-            font-size: 1.15rem;
-            margin-bottom: 10px;
-            color: #7F1D1D;
-        }
-        .parchment-body {
-            font-size: 1.05rem;
-            line-height: 1.65;
-        }
-        .parchment-section {
-            margin-top: 12px;
-            padding-top: 10px;
-            border-top: 1px dashed rgba(127, 29, 9, 0.35);
-            font-size: 0.96rem;
-        }
-        .parchment-section ul {
-            margin: 6px 0 0 0;
-            padding-left: 18px;
-        }
+        .parchment-title {font-weight: 700; font-size: 1.15rem; margin-bottom: 10px; color: #7F1D1D;}
+        .parchment-body {font-size: 1.05rem; line-height: 1.65;}
+        .parchment-section {margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(127, 29, 9, 0.35); font-size: 0.96rem;}
+        .parchment-section ul {margin: 6px 0 0 0; padding-left: 18px;}
         </style>
         """,
         unsafe_allow_html=True,
@@ -161,10 +156,15 @@ def render_fred_card(
         """,
         unsafe_allow_html=True,
     )
+
     st.write("")
     speak_fred_fr(body_fr, auto_play=auto_play)
 
-    vid = Path(video_path)
-    if show_video and vid.exists():
-        with st.expander("🎬 Voir l’animation de Fred (5 s)", expanded=False):
-            st.video(str(vid), autoplay=False, loop=True, muted=True)
+    if show_video:
+        media = _resolve_fred_media(video_path)
+        if media is not None:
+            if media.suffix.lower() in {".webp", ".gif", ".png", ".jpg", ".jpeg"}:
+                st.image(str(media), use_container_width=True)
+            else:
+                with st.expander("🎬 Voir l’animation de Fred (5 s)", expanded=False):
+                    st.video(str(media), autoplay=False, loop=True, muted=True)
