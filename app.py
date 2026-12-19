@@ -482,8 +482,6 @@ def render_fred_ui(mood: str = "welcome", auto_play: bool = False):
             f"<div class='explanation-box'><strong>📜 Fred la marmotte :</strong> « {phrase} »</div>",
             unsafe_allow_html=True,
         )
-    if os.path.exists(media_path):
-        st.image(media_path, use_container_width=True)
 
 
 # =====================================================================
