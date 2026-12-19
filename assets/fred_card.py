@@ -161,7 +161,7 @@ def render_fred_card(
     if mp3_b64:
         audio_html = (
             f'<audio id="fred-audio" controls {auto_attr} style="flex:1;height:40px;border-radius:8px;">'
-            f'<source src="data:audio/mp3;base64,{mp3_b64}" type="audio/mp3">'
+            f'<source src="data:audio/mpeg;base64,{mp3_b64}" type="audio/mpeg">'
             f"</audio>"
         )
     else:

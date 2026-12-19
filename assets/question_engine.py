@@ -41,19 +41,19 @@ def generate_parametric_questions(
 
     duration_questions = [
         (
-            "Marc a acheté ce billet ___ trois ans.",
+            "Nous avons visité ce musée ___ trois ans.",
             "il y a",
-            "« Il y a trois ans » situe l’achat à un moment précis du passé.",
+            "« Il y a trois ans » situe cette visite achevée à un moment précis du passé; le passé composé s’emploie donc avec « il y a », et non « depuis ».",
         ),
         (
             "Claire a travaillé à Montréal ___ deux ans, puis elle a déménagé.",
             "pendant",
-            "« Pendant deux ans » indique une durée achevée dans le passé.",
+            "« Pendant deux ans » indique la durée achevée de cette action au passé composé.",
         ),
         (
             "Nous habitons à Québec ___ cinq ans.",
             "depuis",
-            "« Depuis cinq ans » indique une situation commencée dans le passé et toujours en cours; le présent est donc utilisé.",
+            "« Depuis cinq ans » indique une situation commencée dans le passé et toujours en cours; le présent « habitons » est donc utilisé.",
         ),
     ]
     for _ in range(count_a2):

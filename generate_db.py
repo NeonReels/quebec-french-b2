@@ -120,7 +120,9 @@ def generate_entry_a2_b1():
             if count >= 200:
                 break
             ans = v_avoir if v_type == "avoir" else (v_faire if v_type == "faire" else v_etre)
-            q = f"Choisissez le bon verbe : {subj} ___ {obj}."
+            subject_text = "J'" if subj == "Je" and v_type == "avoir" else subj
+            blank = "___" if subject_text == "J'" else " ___"
+            q = f"Choisissez le bon verbe : {subject_text}{blank} {obj}."
             if add_q(
                 "A2_B1_ENTRY",
                 f"Verbe {v_type.capitalize()}",
@@ -149,7 +151,8 @@ def generate_entry_a2_b1():
                 forms = [c1, c2, c3, c4]
                 ans = forms[idx - 1]
                 subj_str = "j'" if s == "J'" else s.lower()
-                q = f"Mettez au passé composé ({inf}) : {t.capitalize()}, {subj_str} ___ rapidement."
+                blank = "___" if s == "J'" else " ___"
+                q = f"Mettez au passé composé ({inf}) : {t.capitalize()}, {subj_str}{blank} rapidement."
                 if add_q(
                     "A2_B1_ENTRY",
                     "Passé Composé",
@@ -184,19 +187,45 @@ def generate_entry_b1_b2():
         ("pouvoir", "vous puissiez", "vous pouvez", "vous pourrez", "vous pouviez"),
         ("prendre", "elle prenne", "elle prend", "elle prendra", "elle prenait"),
     ]
-    ends = [
-        "ce travail à temps.",
-        "au bureau demain.",
-        "la vérité.",
-        "réussir l'examen.",
-        "à la réunion.",
-        "une décision rapide.",
-    ]
+    ends_by_verb = {
+        "faire": [
+            "ce travail à temps.",
+            "un effort supplémentaire.",
+            "la cuisine.",
+            "attention à la sécurité.",
+        ],
+        "aller": [
+            "au bureau demain.",
+            "à la réunion.",
+            "à la bibliothèque.",
+            "chez le médecin.",
+        ],
+        "savoir": [
+            "la vérité.",
+            "répondre à la question.",
+            "où se trouve le dossier.",
+            "comment résoudre ce problème.",
+        ],
+        "pouvoir": [
+            "faire ce travail à temps.",
+            "aller au bureau demain.",
+            "dire la vérité.",
+            "réussir l'examen.",
+            "assister à la réunion.",
+        ],
+        "prendre": [
+            "une décision rapide.",
+            "le train de 8 h.",
+            "des mesures concrètes.",
+            "une pause.",
+            "la parole.",
+        ],
+    }
 
     count = 0
     for trig in triggers:
         for inf, subj_f, ind_f, fut_f, imp_f in verbs:
-            for end in ends:
+            for end in ends_by_verb[inf]:
                 if count >= 150:
                     return count
                 subject = subj_f.split(" ", 1)[0]
@@ -335,10 +364,10 @@ def get_b2_pools():
         ),
         (
             "faute de quoi",
-            "{time}, {subject} doit respecter les échéances {context}, ___ les services risquent d’être interrompus.",
+            "{time}, {subject} a dû respecter les échéances {context}, ___ les services auraient été interrompus.",
             ["faute de quoi", "malgré", "à condition que", "en raison de"],
             "Pronoms & Locutions",
-            "« Faute de quoi » annonce la conséquence négative si l’échéance n’est pas respectée.",
+            "« Faute de quoi » annonce la conséquence qui aurait résulté du non-respect de l’échéance.",
         ),
     ]
     return b2_subjects, b2_contexts, b2_templates

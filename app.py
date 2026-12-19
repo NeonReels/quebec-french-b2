@@ -1,5 +1,5 @@
-import base64
 import hashlib
+import logging
 import os
 import random
 import sqlite3
@@ -8,7 +8,6 @@ from io import BytesIO
 
 import pytz
 import streamlit as st
-import streamlit.components.v1 as components
 
 try:
     from gtts import gTTS
@@ -423,32 +422,24 @@ def render_syrup_bottle_svg(liters: float, max_liters: float = 5.0) -> str:
 
 
 @st.cache_data(show_spinner=False, max_entries=1000)
-def generate_french_audio_b64(text: str) -> str:
-    if not GTTS_AVAILABLE or not text:
-        return ""
+def generate_french_audio(text: str) -> bytes:
+    if not GTTS_AVAILABLE or not text.strip():
+        return b""
     try:
         clean_text = text.replace("___", " ... ")
         tts = gTTS(text=clean_text, lang="fr", tld="ca", slow=False)
-        buf = BytesIO()
-        tts.write_to_fp(buf)
-        buf.seek(0)
-        return base64.b64encode(buf.read()).decode("utf-8")
+        audio = BytesIO()
+        tts.write_to_fp(audio)
+        return audio.getvalue()
     except Exception:
-        return ""
+        logging.exception("French audio generation failed")
+        return b""
 
 
 def render_audio_player(text: str, question_key: str):
-    b64 = generate_french_audio_b64(text)
-    digest = hashlib.md5(f"{question_key}:{text}".encode("utf-8")).hexdigest()[:12]
-    if b64:
-        audio_html = f"""
-        <div id="audio-wrap-{digest}" style="margin: 6px 0 12px 0;">
-          <audio id="player-{digest}" controls preload="none" style="width: 100%; height: 38px; border-radius: 8px;">
-            <source src="data:audio/mp3;base64,{b64}" type="audio/mp3">
-          </audio>
-        </div>
-        """
-        components.html(audio_html, height=54)
+    audio = generate_french_audio(text)
+    if audio:
+        st.audio(audio, format="audio/mpeg")
     else:
         st.caption(f"🔊 Audio indisponible pour cette question ({question_key}).")
 
