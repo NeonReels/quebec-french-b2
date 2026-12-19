@@ -1,0 +1,67 @@
+[
+  {
+    "id": 1,
+    "level": "A2",
+    "topic": "Vie quotidienne au Québec",
+    "question": "Tu sors en février à Québec et il y a du verglas sur le trottoir. Que fais-tu ?",
+    "options": [
+      "Je mets des sandales",
+      "Je porte des crampons sur mes bottes",
+      "Je prends un maillot de bain"
+    ],
+    "answer_index": 1,
+    "explanation": "Le verglas rend le sol très glissant ; les crampons fixés sur les bottes permettent de marcher en sécurité."
+  },
+  {
+    "id": 2,
+    "level": "A2",
+    "topic": "Passé composé",
+    "question": "Hier matin, Léa et Zoé ___ en retard au bureau à cause du métro.",
+    "options": [
+      "sont arrivées",
+      "ont arrivé",
+      "étaient arrivés"
+    ],
+    "answer_index": 0,
+    "explanation": "Le verbe « arriver » se conjugue avec « être » au passé composé et s’accorde au féminin pluriel avec « Léa et Zoé »."
+  },
+  {
+    "id": 3,
+    "level": "A2",
+    "topic": "Prépositions de lieu",
+    "question": "La pharmacie se trouve juste ___ la boulangerie, de l’autre côté de la rue.",
+    "options": [
+      "en face de",
+      "pendant",
+      "vers"
+    ],
+    "answer_index": 0,
+    "explanation": "« En face de » indique une position opposée directe de l’autre côté d’une rue ou d’un espace."
+  },
+  {
+    "id": 4,
+    "level": "B1",
+    "topic": "Connecteurs et logique",
+    "question": "___ les tarifs aient augmenté cette année, la fréquentation de la bibliothèque reste élevée.",
+    "options": [
+      "Bien que",
+      "Par conséquent",
+      "Tandis que"
+    ],
+    "answer_index": 0,
+    "explanation": "« Bien que » introduit une concession et se construit avec le subjonctif (« aient augmenté »)."
+  },
+  {
+    "id": 5,
+    "level": "B1",
+    "topic": "Discours indirect",
+    "question": "Le formateur a précisé que l’examen ___ deux heures sans pause.",
+    "options": [
+      "durerait",
+      "durera",
+      "dure"
+    ],
+    "answer_index": 0,
+    "explanation": "Avec un verbe introducteur au passé (« a précisé »), le futur simple se transpose en conditionnel présent."
+  }
+]
