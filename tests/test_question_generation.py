@@ -96,13 +96,16 @@ class QuestionGenerationTests(unittest.TestCase):
         completed_by_topic = {}
 
         for row in generate_db.batch_data:
-            if not row[2].startswith(("B1_QC_CONN_", "B2_PRO_MEDIA_")):
+            if not row[2].startswith(("B1_CURATED_", "B2_CURATED_")):
                 continue
             completed = row[3].replace("___", row[8]).lower()
-            completed_by_topic[row[1]] = completed
+            completed_by_topic.setdefault(row[1], []).append(completed)
 
         for topic, fragment in expectations.items():
-            self.assertIn(fragment, completed_by_topic[topic])
+            self.assertTrue(
+                any(fragment in completed for completed in completed_by_topic[topic]),
+                f"Expected {fragment!r} in topic {topic!r}",
+            )
 
     def test_subjunctive_templates_use_compatible_verb_complements(self):
         generate_db.generate_entry_b1_b2()
@@ -164,6 +167,32 @@ class QuestionGenerationTests(unittest.TestCase):
             for row in generate_db.batch_data
         ]
         self.assertEqual(len(logical_templates), len(set(logical_templates)))
+
+    def test_b1_b2_pools_are_rich_and_have_valid_answers(self):
+        generate_db.generate_b1()
+        generate_db.generate_b2()
+        rows_by_level = {
+            level: [row for row in generate_db.batch_data if row[0] == level]
+            for level in ("B1", "B2")
+        }
+
+        for level, rows in rows_by_level.items():
+            self.assertGreaterEqual(len(rows), 30)
+            self.assertEqual(len({row[2] for row in rows}), len(rows))
+            self.assertEqual(
+                len({template_key(row[3]) for row in rows}),
+                len(rows),
+            )
+            for row in rows:
+                self.assertIn(row[8], row[4:8])
+                self.assertTrue(row[9].strip())
+
+        past_report = next(
+            row for row in rows_by_level["B2"]
+            if "Le directeur a confirmé" in row[3]
+        )
+        self.assertEqual(past_report[8], "avait rendu")
+        self.assertIn("plus-que-parfait", past_report[9])
 
     def test_session_draw_has_40_distinct_stems_and_capped_families(self):
         root = Path(__file__).parents[1]

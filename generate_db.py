@@ -254,152 +254,104 @@ def generate_entry_b1_b2():
     return count
 
 
-def get_b1_pools():
-    qc_actors = [
-        "L'étudiant", "La chercheuse", "Mon collègue", "Notre voisine",
-        "Le technicien", "La gestionnaire", "Un résident", "Une infirmière",
-        "Le chauffeur", "La commerçante", "Mon frère", "Ma sœur",
-    ]
-    qc_places = [
-        "à Montréal", "à Québec", "à Laval", "à Gatineau",
-        "à Sherbrooke", "au Saguenay", "à Trois-Rivières", "en Estrie",
-        "à la SAAQ", "à la RAMQ", "au cégep", "à l'université",
-    ]
-    b1_templates = [
-        (
-            "bien que",
-            "{time}, ___ la météo soit incertaine, {actor} {place} maintient la sortie.",
-            ["bien que", "parce que", "malgré", "pendant"],
-            "Subjonctif / Concession",
-            "« Bien que » introduit une concession et se construit avec le subjonctif (« soit »).",
-        ),
-        (
-            "puisque",
-            "{time}, ___ le bureau est fermé, {actor} {place} reporte sa visite.",
-            ["puisque", "bien que", "malgré", "pendant"],
-            "Cause évidente",
-            "« Puisque » introduit une cause présentée comme connue et se construit ici avec l’indicatif (« est »).",
-        ),
-        (
-            "afin que",
-            "{time}, {actor} {place} prolonge les heures d’ouverture, ___ les résidents puissent renouveler leur carte.",
-            ["afin que", "parce que", "malgré", "pendant"],
-            "But",
-            "« Afin que » exprime le but et se construit avec le subjonctif (« puissent »).",
-        ),
-        (
-            "tandis que",
-            "{time}, {actor} {place} prend l’autobus, ___ sa collègue marche jusqu’au travail.",
-            ["tandis que", "à cause de", "malgré", "pendant"],
-            "Opposition",
-            "« Tandis que » relie ici deux propositions à l’indicatif et marque leur opposition.",
-        ),
-        (
-            "à condition que",
-            "{time}, {actor} {place} pourra renouveler sa carte, ___ le demandeur présente une preuve d’adresse.",
-            ["à condition que", "grâce à", "malgré", "pendant"],
-            "Condition",
-            "« À condition que » exprime une condition nécessaire et se construit avec le subjonctif.",
-        ),
-    ]
-    return qc_actors, qc_places, b1_templates
+B1_QUESTION_TEMPLATES = [
+    ("Subjonctif / Concession", "Ce matin, ___ la météo soit incertaine, l'étudiant à Montréal maintient la sortie.", ["bien que", "parce que", "malgré", "pendant"], "bien que", "« Bien que » exprime une concession et demande le subjonctif « soit ».", "Repérez la concession et le subjonctif."),
+    ("Subjonctif / Concession", "___ les tarifs aient augmenté, la bibliothèque demeure très fréquentée.", ["bien que", "puisque", "malgré", "pendant"], "bien que", "« Bien que » est suivi du subjonctif « aient augmenté ».", "La concession se construit avec le subjonctif."),
+    ("Subjonctif / Concession", "___ la route soit enneigée, le service de déneigement circule normalement.", ["quoique", "puisque", "malgré", "pendant"], "quoique", "« Quoique » introduit une concession et se construit avec le subjonctif « soit ».", "Choisissez une conjonction de concession suivie du subjonctif."),
+    ("Subjonctif / Concession", "___ elle soit nouvelle dans l’équipe, Nadia connaît déjà bien le dossier.", ["bien que", "comme", "malgré", "puisque"], "bien que", "« Bien que » est suivi du subjonctif « soit ».", "La concession demande le subjonctif."),
+    ("Subjonctif / Concession", "___ les délais soient courts, le groupe terminera le projet à temps.", ["bien que", "parce que", "malgré", "dès que"], "bien que", "« Bien que » présente une concession et est suivi du subjonctif « soient ».", "Repérez le contraste entre les délais courts et la réussite du projet."),
+    ("Cause évidente", "Puisque le bureau est fermé, l'étudiant à Montréal reporte sa visite.", ["puisque", "bien que", "malgré", "pendant"], "puisque", "« Puisque » présente une cause connue; la proposition se construit à l’indicatif (« est fermé »).", "Une cause connue est suivie de l’indicatif."),
+    ("Cause évidente", "___ le métro est interrompu, plusieurs usagers prennent l’autobus.", ["comme", "quoique", "malgré", "pendant"], "comme", "« Comme » introduit ici la cause à l’indicatif (« est interrompu »).", "La cause est donnée au début de la phrase."),
+    ("Cause évidente", "___ vous avez déjà transmis le formulaire, aucune autre copie n’est nécessaire.", ["puisque", "afin que", "malgré", "tandis que"], "puisque", "« Puisque » introduit une cause présentée comme déjà connue.", "Choisissez le connecteur qui justifie la seconde proposition."),
+    ("Cause évidente", "Le match a été reporté ___ le terrain était impraticable.", ["parce que", "bien que", "à condition que", "malgré"], "parce que", "« Parce que » introduit la cause à l’indicatif (« était »).", "La seconde proposition explique le report."),
+    ("Cause évidente", "___ la demande est urgente, nous traiterons le dossier aujourd’hui.", ["comme", "pour que", "malgré", "tandis que"], "comme", "« Comme » exprime la cause et se place naturellement en tête de phrase.", "La demande urgente justifie le traitement aujourd’hui."),
+    ("But", "Le centre prolonge ses heures d’ouverture afin que les résidents puissent renouveler leur carte.", ["afin que", "parce que", "malgré", "pendant"], "afin que", "« Afin que » exprime le but et est suivi du subjonctif « puissent ».", "Le renouvellement de la carte est le but de l’ouverture prolongée."),
+    ("But", "La ville ajoute un autobus express pour que les travailleurs ___ au centre-ville à l’heure.", ["arrivent", "arriveront", "arrivaient", "sont arrivés"], "arrivent", "Après « pour que », le subjonctif « arrivent » est requis.", "Une proposition de but demande le subjonctif."),
+    ("But", "Le conseiller a résumé les étapes afin que chacun ___ la procédure.", ["comprenne", "comprendra", "comprenait", "a compris"], "comprenne", "« Afin que » est suivi du subjonctif « comprenne ».", "Le résumé vise à aider chacun à comprendre."),
+    ("But", "Nous avons déplacé la rencontre pour que les parents ___ y participer.", ["puissent", "pourront", "pouvaient", "ont pu"], "puissent", "Après « pour que », le subjonctif « puissent » est requis.", "Le déplacement a pour but de permettre la participation."),
+    ("But", "L’école a envoyé un rappel afin que les élèves ___ leur formulaire avant lundi.", ["remettent", "remettront", "remettaient", "ont remis"], "remettent", "« Afin que » appelle le subjonctif « remettent ».", "Le rappel vise à obtenir les formulaires."),
+    ("Opposition", "Cette semaine, l'étudiant à Montréal prend l’autobus, tandis que sa collègue marche jusqu’au travail.", ["tandis que", "à cause de", "malgré", "pendant"], "tandis que", "« Tandis que » relie deux propositions à l’indicatif et marque leur opposition.", "Comparez les deux moyens de transport."),
+    ("Opposition", "Alors que le centre-ville est animé, ce quartier demeure paisible.", ["alors que", "par conséquent", "afin que", "malgré"], "alors que", "« Alors que » oppose deux situations présentées à l’indicatif.", "Les deux lieux sont décrits en contraste."),
+    ("Opposition", "Le tarif étudiant est réduit, ___ le tarif régulier demeure inchangé.", ["tandis que", "donc", "parce que", "afin que"], "tandis que", "« Tandis que » met en contraste les deux tarifs.", "Les deux propositions présentent des situations opposées."),
+    ("Opposition", "Certains préfèrent le train, ___ d’autres choisissent l’autobus.", ["alors que", "puisque", "pour que", "malgré"], "alors que", "« Alors que » oppose ici deux préférences.", "Le connecteur introduit un contraste entre les groupes."),
+    ("Opposition", "___ le premier groupe part à 8 h, le second partira à 9 h.", ["tandis que", "par conséquent", "afin que", "à cause de"], "tandis que", "« Tandis que » oppose les heures de départ des deux groupes.", "Comparez les heures indiquées."),
+    ("Opposition", "Le premier bureau reçoit les clients sans rendez-vous, ___ le second fonctionne uniquement sur réservation.", ["alors que", "puisque", "pour que", "malgré"], "alors que", "« Alors que » introduit une opposition entre les deux modes de fonctionnement.", "Les bureaux appliquent des règles différentes."),
+    ("Condition", "L'étudiant à Montréal pourra renouveler sa carte, à condition que le demandeur présente une preuve d’adresse.", ["à condition que", "grâce à", "malgré", "pendant"], "à condition que", "« À condition que » exprime une condition nécessaire et demande le subjonctif « présente ».", "La preuve d’adresse est une condition nécessaire."),
+    ("Condition", "Vous pouvez emprunter la salle, pourvu que vous la ___ avant 18 h.", ["libériez", "libérerez", "libériez-vous", "avez libérée"], "libériez", "« Pourvu que » est suivi du subjonctif « libériez ».", "La permission dépend d’une condition."),
+    ("Condition", "Le remboursement sera accordé à condition que le reçu ___ joint au dossier.", ["soit", "sera", "est", "était"], "soit", "Après « à condition que », le subjonctif « soit » est requis.", "La phrase énonce une condition."),
+    ("Condition", "À moins que le train ne ___, nous arriverons avant midi.", ["soit annulé", "sera annulé", "est annulé", "était annulé"], "soit annulé", "« À moins que » est suivi du subjonctif; le « ne » est explétif.", "La locution exprime une exception éventuelle."),
+    ("Condition", "Le centre prolongera ses heures d’ouverture pourvu que la demande ___ suffisante.", ["soit", "sera", "est", "était"], "soit", "« Pourvu que » demande le subjonctif « soit ».", "L’ouverture prolongée dépend de la demande."),
+    ("Conséquence", "Le boulevard est fermé ; par conséquent, les autobus ___ un détour.", ["empruntent", "emprunteraient", "empruntaient", "emprunter"], "empruntent", "« Par conséquent » introduit un résultat; le présent décrit la déviation actuelle.", "La fermeture entraîne un changement de trajet."),
+    ("Conséquence", "Le formulaire était incomplet ; c’est pourquoi le service ___ des précisions.", ["a demandé", "demandera", "demande", "demanderait"], "a demandé", "Le passé composé présente la demande de précisions comme un fait achevé.", "La demande de précisions a suivi le formulaire incomplet."),
+    ("Conséquence", "Les demandes ont augmenté, donc la municipalité ___ un second comptoir.", ["ouvrira", "ouvrait", "ouvrirait", "a ouvert"], "ouvrira", "Le futur simple présente la mesure prévue en conséquence de la hausse.", "La hausse entraîne une mesure à venir."),
+    ("Conséquence", "La route est glacée ; ainsi, les autobus ___ leur vitesse.", ["réduisent", "réduiront", "réduisaient", "réduire"], "réduisent", "« Ainsi » introduit une conséquence actuelle; le présent convient au contexte.", "La chaussée glacée entraîne une réduction immédiate."),
+]
+
+
+def _generate_curated_pool(level, templates, limit):
+    count = 0
+    for index, (category, question, options, answer, explanation, hint) in enumerate(templates[:limit], 1):
+        prefix = "B1" if level == "B1" else "B2"
+        template_id = f"{prefix}_CURATED_{index:03d}"
+        if add_q(
+            level,
+            category,
+            template_id,
+            f"Complétez : {question}",
+            options,
+            answer,
+            explanation,
+            hint,
+        ):
+            count += 1
+    return count
 
 
 def generate_b1(limit=3000):
-    actors, places, templates = get_b1_pools()
-    times_b1 = ["ce matin", "cette semaine", "cet hiver", "au printemps", "en automne", "aujourd'hui"]
-    count = 0
-    for act in actors:
-        for pl in places:
-            for conn, template, options, topic, exp in templates:
-                for tm in times_b1:
-                    if count >= limit:
-                        return count
-                    q_text = "Complétez : " + template.format(
-                        time=tm.capitalize(), actor=act.lower(), place=pl
-                    )
-                    audio = q_text.replace("___", conn)
-                    if add_q(
-                        "B1", topic, f"B1_QC_CONN_{conn.upper().replace(' ', '_')}", q_text, options, conn, exp,
-                        f"Catégorie : {topic}.", audio
-                    ):
-                        count += 1
-    return count
+    return _generate_curated_pool("B1", B1_QUESTION_TEMPLATES, limit)
 
 
-def get_b2_pools():
-    b2_subjects = [
-        "Le ministre de l'Économie", "La porte-parole syndicale", "Le conseil d'administration",
-        "La directrice générale", "L'économiste en chef", "La commissaire à la langue",
-        "Le porte-parole municipal", "La chercheuse universitaire", "Le comité consultatif",
-        "L'analyste politique", "La présidente de l'assemblée", "Le vérificateur général",
-    ]
-    b2_contexts = [
-        "lors d'un point de presse à Québec", "dans un rapport publié par Radio-Canada",
-        "au cours d'une commission parlementaire", "dans le cadre de la transition énergétique",
-        "face à la pénurie de main-d'œuvre qualifiée", "durant les négociations collectives",
-        "à la suite des recommandations de l'OQLF", "concernant les infrastructures de transport collectif",
-    ]
-    b2_templates = [
-        (
-            "pourvu que",
-            "{time}, {subject} a exigé une révision approfondie {context}, ___ les objectifs soient atteints d’ici l’automne.",
-            ["pourvu que", "sans que", "de crainte que", "à moins que"],
-            "Subjonctif & Nuances B2",
-            "« Pourvu que » exprime ici une condition indispensable et se construit avec le subjonctif (« soient »).",
-        ),
-        (
-            "quoique",
-            "{time}, ___ les investissements publics soient maintenus, {subject} a préconisé une approche pragmatique {context}.",
-            ["quoique", "puisque", "même si", "en raison de"],
-            "Concession soutenue",
-            "« Quoique » signifie « bien que » et se construit avec le subjonctif (« soient »).",
-        ),
-        (
-            "en revanche",
-            "{time}, {subject} a annoncé une baisse des dépenses {context} ; ___, les coûts ont continué d’augmenter.",
-            ["en revanche", "à condition que", "malgré", "afin que"],
-            "Articulateurs logiques",
-            "« En revanche » introduit une opposition entre la baisse annoncée et la hausse des coûts.",
-        ),
-        (
-            "de surcroît",
-            "{time}, {subject} a présenté un rapport {context} ; ___, des mesures supplémentaires ont été proposées.",
-            ["de surcroît", "à moins que", "en raison de", "quoique"],
-            "Addition formelle",
-            "« De surcroît » ajoute un élément supplémentaire à l’information précédente.",
-        ),
-        (
-            "faute de quoi",
-            "{time}, {subject} a dû respecter les échéances {context}, ___ les services auraient été interrompus.",
-            ["faute de quoi", "malgré", "à condition que", "en raison de"],
-            "Pronoms & Locutions",
-            "« Faute de quoi » annonce la conséquence qui aurait résulté du non-respect de l’échéance.",
-        ),
-    ]
-    return b2_subjects, b2_contexts, b2_templates
+B2_QUESTION_TEMPLATES = [
+    ("Concession soutenue", "___ les investissements publics soient maintenus, le comité a préconisé une approche pragmatique.", ["quoique", "puisque", "même si", "en raison de"], "quoique", "« Quoique » signifie « bien que » et se construit avec le subjonctif « soient ».", "La concession soutenue est suivie du subjonctif."),
+    ("Concession soutenue", "___ les prévisions soient favorables, le comité maintient un suivi serré.", ["quoique", "puisque", "malgré", "en raison de"], "quoique", "« Quoique » introduit une concession et demande le subjonctif « soient ».", "Les prévisions favorables n’annulent pas la précaution prise."),
+    ("Concession soutenue", "Bien que la mesure ___ annoncée, son financement reste à confirmer.", ["ait été", "a été", "sera", "était"], "ait été", "Après « bien que », le subjonctif passé « ait été » est requis.", "L’annonce est antérieure, mais la concession reste valable."),
+    ("Concession soutenue", "Le programme sera reconduit, ___ son coût demeure élevé.", ["même si", "quoique", "pourvu que", "afin que"], "même si", "« Même si » est suivi de l’indicatif « demeure ».", "Le coût élevé contraste avec la décision de reconduire le programme."),
+    ("Concession soutenue", "___ les partenaires aient exprimé des réserves, l’entente a été signée.", ["bien que", "puisque", "malgré", "de sorte que"], "bien que", "« Bien que » se construit avec le subjonctif passé « aient exprimé ».", "Les réserves n’ont pas empêché la signature."),
+    ("Subjonctif & Nuances B2", "Le comité maintiendra le financement, pourvu que les objectifs ___ atteints d’ici l’automne.", ["soient", "seront", "sont", "étaient"], "soient", "« Pourvu que » exprime une condition et demande le subjonctif « soient ».", "La réalisation des objectifs est une condition."),
+    ("Subjonctif & Nuances B2", "Le contrat sera renouvelé à condition que les deux parties ___ les nouvelles modalités.", ["acceptent", "accepteront", "acceptaient", "ont accepté"], "acceptent", "« À condition que » est suivi du subjonctif « acceptent ».", "Le renouvellement dépend de l’accord des deux parties."),
+    ("Subjonctif & Nuances B2", "La réforme entrera en vigueur, à moins que le Parlement ne ___ son adoption.", ["retarde", "retardera", "retardait", "a retardé"], "retarde", "« À moins que » est suivi du subjonctif; le « ne » est explétif.", "La locution présente une exception éventuelle."),
+    ("Subjonctif & Nuances B2", "Le comité a approuvé le projet sans que les coûts ___ précisément évalués.", ["aient été", "ont été", "seront", "étaient"], "aient été", "« Sans que » demande le subjonctif; le subjonctif passé marque l’antériorité.", "L’évaluation des coûts n’a pas accompagné l’approbation."),
+    ("Subjonctif & Nuances B2", "Les données seront publiées pourvu qu’elles ___ anonymisées.", ["soient", "seront", "sont", "étaient"], "soient", "« Pourvu que » est suivi du subjonctif « soient ».", "L’anonymisation est une condition de publication."),
+    ("Articulateurs logiques", "Le ministre a annoncé une baisse des dépenses ; en revanche, les coûts ont continué d’augmenter.", ["en revanche", "à condition que", "malgré", "afin que"], "en revanche", "« En revanche » marque l’opposition entre la baisse annoncée et la hausse des coûts.", "Repérez le contraste entre les deux propositions."),
+    ("Articulateurs logiques", "Les dépenses de fonctionnement ont diminué ; ___, les investissements en formation ont progressé.", ["en revanche", "par conséquent", "à moins que", "quoique"], "en revanche", "« En revanche » oppose l’évolution des dépenses à celle des investissements.", "Les deux tendances vont en sens inverse."),
+    ("Articulateurs logiques", "Le rapport présente les résultats ; ___, il formule trois recommandations.", ["par ailleurs", "à condition que", "malgré", "quoique"], "par ailleurs", "« Par ailleurs » ajoute un autre élément au propos.", "La seconde proposition ajoute une information au rapport."),
+    ("Articulateurs logiques", "Le projet respecte le budget ; ___, il sera livré avant l’échéance.", ["de surcroît", "à moins que", "en raison de", "quoique"], "de surcroît", "« De surcroît » ajoute un avantage supplémentaire.", "Le respect du budget est complété par un autre résultat positif."),
+    ("Articulateurs logiques", "La demande a été déposée après la date limite ; ___, elle ne peut être retenue.", ["par conséquent", "en revanche", "quoique", "à condition que"], "par conséquent", "« Par conséquent » introduit la conséquence du dépôt tardif.", "Le retard explique le rejet de la demande."),
+    ("Addition formelle", "La directrice a présenté un rapport ; de surcroît, des mesures supplémentaires ont été proposées.", ["de surcroît", "à moins que", "en raison de", "quoique"], "de surcroît", "« De surcroît » ajoute un élément à l’information précédente.", "Le second fait s’ajoute à la présentation du rapport."),
+    ("Addition formelle", "Le plan réduit les délais et, ___, simplifie les démarches des citoyens.", ["en outre", "malgré", "à condition que", "faute de"], "en outre", "« En outre » ajoute une information de même orientation.", "La simplification s’ajoute à la réduction des délais."),
+    ("Addition formelle", "La politique prévoit une formation annuelle ; ___, elle offre un soutien aux gestionnaires.", ["de plus", "quoique", "faute de quoi", "à moins que"], "de plus", "« De plus » introduit un élément supplémentaire.", "Le soutien s’ajoute à la formation."),
+    ("Addition formelle", "Le comité a consulté les résidents ; ___, il a publié une synthèse des commentaires.", ["par ailleurs", "malgré", "à condition que", "en raison de"], "par ailleurs", "« Par ailleurs » ajoute une action distincte au compte rendu.", "La publication complète la consultation."),
+    ("Addition formelle", "Le service offre un accompagnement individuel ; il met également à disposition des guides pratiques.", ["également", "pourvu que", "faute de quoi", "quoique"], "également", "« Également » marque l’ajout d’un service.", "Les guides constituent un service supplémentaire."),
+    ("Pronoms & Locutions", "Le ministère devait respecter les échéances, faute de quoi les services auraient été interrompus.", ["faute de quoi", "malgré", "à condition que", "en raison de"], "faute de quoi", "« Faute de quoi » annonce la conséquence qui aurait suivi le non-respect des échéances.", "La locution introduit une conséquence négative."),
+    ("Pronoms & Locutions", "Les candidats doivent fournir une pièce d’identité, à défaut de quoi leur demande ne pourra être traitée.", ["à défaut de quoi", "en revanche", "quoique", "afin que"], "à défaut de quoi", "« À défaut de quoi » annonce la conséquence de l’absence du document.", "La demande dépend de la pièce justificative."),
+    ("Pronoms & Locutions", "La subvention est accordée sous réserve que les fonds ___ disponibles.", ["soient", "seront", "sont", "étaient"], "soient", "« Sous réserve que » est suivi du subjonctif « soient ».", "L’octroi est soumis à une condition."),
+    ("Pronoms & Locutions", "En vertu du règlement, le comité ___ publier les résultats dans les trente jours.", ["doit", "devrait", "devait", "ait dû"], "doit", "« En vertu de » signifie « conformément à »; le présent énonce l’obligation en vigueur.", "Le règlement impose une obligation actuelle."),
+    ("Pronoms & Locutions", "Les résultats seront communiqués à l’issue de la période d’évaluation.", ["à l’issue de", "à moins de", "en dépit de", "faute de"], "à l’issue de", "« À l’issue de » signifie « au terme de ».", "La locution situe la communication après la période."),
+    ("Discours rapporté", "La porte-parole a indiqué que les négociations ___ la semaine suivante.", ["reprendraient", "reprendront", "reprennent", "reprenaient"], "reprendraient", "Après un verbe introducteur au passé, le futur devient le conditionnel dans le discours indirect.", "La reprise est future par rapport à l’annonce passée."),
+    ("Discours rapporté", "Le directeur a confirmé que le comité ___ sa décision la veille.", ["avait rendu", "a rendu", "rendra", "rendrait"], "avait rendu", "Le plus-que-parfait marque une décision antérieure à la confirmation passée.", "La décision a été rendue avant la confirmation."),
+    ("Discours rapporté", "Le rapport précise que le taux de participation ___ en hausse depuis janvier.", ["est", "était", "sera", "serait"], "est", "Le présent introducteur maintient le présent pour un constat toujours valable.", "Le rapport décrit une tendance actuelle."),
+    ("Discours rapporté", "La ministre a rappelé que le projet ___ déjà été approuvé avant son entrée en fonction.", ["avait", "a", "sera", "aurait"], "avait", "Le plus-que-parfait situe l’approbation avant le rappel et l’entrée en fonction.", "L’approbation est antérieure aux deux événements passés."),
+    ("Discours rapporté", "Le porte-parole a promis que le ministère ___ une réponse avant vendredi.", ["fournirait", "fournira", "fournit", "fournissait"], "fournirait", "Le futur dans le passé se transpose au conditionnel après « a promis ».", "La réponse est future par rapport à la promesse passée."),
+    ("Pronoms relatifs B2", "La recommandation à ___ le comité fait référence sera étudiée.", ["laquelle", "qui", "dont", "où"], "laquelle", "« Faire référence à » se construit avec « à laquelle » pour reprendre « la recommandation ».", "Le verbe exige la préposition « à »."),
+    ("Pronoms relatifs B2", "Les critères selon ___ les demandes sont évaluées figurent dans le guide.", ["lesquels", "lesquelles", "qui", "dont"], "lesquels", "« Selon lesquels » s’accorde avec « les critères », masculin pluriel.", "Accordez le pronom avec « critères »."),
+    ("Pronoms relatifs B2", "Les chercheuses ont publié l’étude ___ elles avaient présenté les résultats en avril.", ["dont", "que", "où", "laquelle"], "dont", "« Dont » reprend le complément introduit par « de » : les résultats de l’étude.", "On présente les résultats de l’étude."),
+    ("Pronoms relatifs B2", "Les chercheurs ___ la proposition a été retenue participeront à la réunion.", ["dont", "que", "où", "auxquels"], "dont", "« Dont » exprime ici le lien de possession : la proposition des chercheurs.", "La proposition appartient aux chercheurs."),
+    ("Pronoms relatifs B2", "La clause en vertu de ___ le paiement sera suspendu figure à la page 12.", ["laquelle", "qui", "dont", "où"], "laquelle", "« En vertu de laquelle » reprend « la clause » au féminin singulier.", "La locution exige « de » et s’accorde avec « clause »."),
+]
 
 
 def generate_b2(limit=3000):
-    subjects, contexts, templates = get_b2_pools()
-    times_b2 = ["hier matin", "cette semaine", "récemment", "ce trimestre", "lundi dernier", "au cours du mois"]
-    count = 0
-    for subj in subjects:
-        for ctx in contexts:
-            for conn, template, options, topic, exp in templates:
-                for tm in times_b2:
-                    if count >= limit:
-                        return count
-                    q_text = "Complétez le discours : " + template.format(
-                        time=tm.capitalize(), subject=subj.lower(), context=ctx
-                    )
-                    audio = q_text.replace("___", conn)
-                    if add_q(
-                        "B2", topic, f"B2_PRO_MEDIA_{conn.upper().replace(' ', '_')}", q_text, options, conn, exp,
-                        f"Registre soutenu : {topic}.", audio
-                    ):
-                        count += 1
-    return count
+    return _generate_curated_pool("B2", B2_QUESTION_TEMPLATES, limit)
 
 
 def save_and_index(conn):
