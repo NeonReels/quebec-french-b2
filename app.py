@@ -456,14 +456,33 @@ FRED_PHRASES = {
     "exam": "C’est le grand jour ! Respire un bon coup d’air frais du Saint-Laurent et montre ce que tu vaux !",
 }
 
+FRED_STUDY_VOCAB = [
+    "un dépanneur — commerce de proximité. « Je passerai au dépanneur après le travail. »",
+    "achalandé — très fréquenté. « Le métro est achalandé à l’heure de pointe. »",
+    "un enjeu — question importante. « L’accès au logement est un enjeu majeur. »",
+    "un échéancier — calendrier des étapes. « L’échéancier prévoit une consultation en juin. »",
+    "faire valoir — présenter ou défendre. « Elle a fait valoir son expérience devant le comité. »",
+]
 
-def render_fred_ui(mood: str = "welcome", auto_play: bool = False):
+FRED_STUDY_GRAMMAR = [
+    "Bien que + subjonctif : « Bien que les coûts augmentent, le projet demeure nécessaire. »",
+    "Si + imparfait → conditionnel présent : « Si la ville investissait, le service serait plus accessible. »",
+]
+
+
+def render_fred_ui(
+    mood: str = "welcome",
+    auto_play: bool = False,
+    show_study: bool = False,
+):
     phrase = FRED_PHRASES.get(mood, FRED_GREETING_FR)
     media_path = "assets/freddy.webp" if os.path.exists("assets/freddy.webp") else "assets/freddy.gif"
     if FRED_CARD_AVAILABLE:
         render_fred_card(
             title="📜 Fred la marmotte",
             body_fr=phrase,
+            vocab_5=FRED_STUDY_VOCAB if show_study else None,
+            grammar_2=FRED_STUDY_GRAMMAR if show_study else None,
             video_path=media_path,
             auto_play=auto_play,
             show_video=True,
@@ -473,6 +492,13 @@ def render_fred_ui(mood: str = "welcome", auto_play: bool = False):
             f"<div class='explanation-box'><strong>📜 Fred la marmotte :</strong> « {phrase} »</div>",
             unsafe_allow_html=True,
         )
+        if show_study:
+            st.markdown("**5 mots québécois et B1–B2 :**")
+            for item in FRED_STUDY_VOCAB:
+                st.markdown(f"- {item}")
+            st.markdown("**2 règles de grammaire :**")
+            for rule in FRED_STUDY_GRAMMAR:
+                st.markdown(f"- {rule}")
 
 
 # =====================================================================
@@ -738,7 +764,7 @@ def render_auth_screen():
         return
 
     st.markdown("<h1 style='text-align:center;'>🍁 TEFAQ / TCF Québec — Préparation B2</h1>", unsafe_allow_html=True)
-    render_fred_ui("welcome", auto_play=True)
+    render_fred_ui("welcome", auto_play=True, show_study=True)
     st.divider()
 
     if st.session_state.get("guest_placement_blocked"):
