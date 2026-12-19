@@ -11,6 +11,12 @@ try:
 except ImportError:
     EDGE_TTS_AVAILABLE = False
 
+try:
+    from gtts import gTTS
+    GTTS_AVAILABLE = True
+except ImportError:
+    GTTS_AVAILABLE = False
+
 FRED_GREETING_FR = (
     "Bonjour ! Moi, c’est Fred la marmotte, un vrai Québécois de souche. "
     "Je vais t’aider à réussir tes examens de français B2 dans la bonne humeur et simplement !"
@@ -19,24 +25,38 @@ FRED_GREETING_FR = (
 
 @st.cache_data(show_spinner=False, max_entries=200)
 def _synth_edge_tts_mp3_b64(text: str, voice: str = "fr-CA-AntoineNeural") -> str:
-    if not EDGE_TTS_AVAILABLE or not text.strip():
+    if not text.strip():
         return ""
 
-    async def _run():
-        communicate = edge_tts.Communicate(text=text, voice=voice, rate="-4%", pitch="-4Hz")
-        buf = BytesIO()
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                buf.write(chunk["data"])
-        return buf.getvalue()
+    if EDGE_TTS_AVAILABLE:
+        async def _run():
+            communicate = edge_tts.Communicate(text=text, voice=voice, rate="-4%", pitch="-4Hz")
+            buf = BytesIO()
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    buf.write(chunk["data"])
+            return buf.getvalue()
 
-    try:
-        audio_bytes = asyncio.run(_run())
-        if not audio_bytes:
-            return ""
-        return base64.b64encode(audio_bytes).decode("utf-8")
-    except Exception:
-        return ""
+        try:
+            audio_bytes = asyncio.run(_run())
+            if audio_bytes:
+                return base64.b64encode(audio_bytes).decode("utf-8")
+        except Exception:
+            pass
+
+    if GTTS_AVAILABLE:
+        try:
+            tts = gTTS(text=text, lang="fr", tld="ca", slow=False)
+            buf = BytesIO()
+            tts.write_to_fp(buf)
+            buf.seek(0)
+            data = buf.read()
+            if data:
+                return base64.b64encode(data).decode("utf-8")
+        except Exception:
+            pass
+
+    return ""
 
 
 def _resolve_fred_media(media_path: str) -> Path | None:
@@ -122,16 +142,32 @@ def render_fred_card(
         ext = media.suffix.lower()
         if ext in {".webp", ".gif", ".png", ".jpg", ".jpeg"}:
             mime, b64 = _media_to_data_uri(str(media))
-            img_tag = f'<img id="fred-anim-img" src="data:{mime};base64,{b64}" alt="Fred la marmotte" style="display:block;width:100%;height:auto;border-radius:12px;border:1.5px solid #c49a5a;" />'
+            img_tag = (
+                f'<img id="fred-anim-img" src="data:{mime};base64,{b64}" alt="Fred la marmotte" '
+                f'style="display:block;max-width:420px;width:100%;height:auto;margin:0 auto;border-radius:12px;border:1.5px solid #c49a5a;" />'
+            )
+
+    safe_text = (
+        body_fr.replace("\\", "\\\\")
+        .replace("'", "\\'")
+        .replace('"', '\\"')
+        .replace("\n", " ")
+    )
 
     auto_attr = "autoplay" if auto_play else ""
-    audio_html = (
-        f'<audio id="fred-audio" controls {auto_attr} style="flex:1;height:40px;border-radius:8px;">'
-        f'<source src="data:audio/mp3;base64,{mp3_b64}" type="audio/mp3">'
-        f"</audio>"
-        if mp3_b64
-        else '<div style="flex:1;font-family:Georgia,serif;color:#574B41;">Audio indisponible</div>'
-    )
+    if mp3_b64:
+        audio_html = (
+            f'<audio id="fred-audio" controls {auto_attr} style="flex:1;height:40px;border-radius:8px;">'
+            f'<source src="data:audio/mp3;base64,{mp3_b64}" type="audio/mp3">'
+            f"</audio>"
+        )
+    else:
+        audio_html = (
+            f'<button type="button" onclick="speakBrowserTTS()" style="'
+            f'flex:1;background:#7F1D1D;color:#FAF6EE;border:1.5px solid #5C1313;border-radius:8px;'
+            f'padding:9px 14px;cursor:pointer;font-weight:600;font-family:Georgia,serif;font-size:13px;">'
+            f'🔊 Écouter Fred (fr-CA)</button>'
+        )
 
     components.html(
         f"""
@@ -152,15 +188,28 @@ def render_fred_card(
         const audioEl = document.getElementById("fred-audio");
         const animBox = document.getElementById("fred-anim-box");
         const muteBtn = document.getElementById("fred-mute-btn");
+        let isMuted = false;
 
         function syncMuteLabel() {{
-            if (!audioEl || !muteBtn) return;
-            muteBtn.textContent = audioEl.muted ? "🔊 Unmute" : "🔇 Mute";
+            if (!muteBtn) return;
+            muteBtn.textContent = isMuted ? "🔊 Unmute" : "🔇 Mute";
+        }}
+
+        function speakBrowserTTS() {{
+            if (!("speechSynthesis" in window)) return;
+            window.speechSynthesis.cancel();
+            const utter = new SpeechSynthesisUtterance("{safe_text}");
+            utter.lang = "fr-CA";
+            utter.volume = isMuted ? 0 : 1;
+            utter.onstart = () => {{ if (animBox) animBox.style.display = "block"; }};
+            utter.onend = () => {{ if (animBox) animBox.style.display = "none"; }};
+            window.speechSynthesis.speak(utter);
         }}
 
         function toggleFredMute() {{
-            if (!audioEl) return;
-            audioEl.muted = !audioEl.muted;
+            isMuted = !isMuted;
+            if (audioEl) audioEl.muted = isMuted;
+            if (isMuted && "speechSynthesis" in window) window.speechSynthesis.cancel();
             syncMuteLabel();
         }}
 
@@ -180,5 +229,5 @@ def render_fred_card(
         }}
         </script>
         """,
-        height=460 if img_tag else 70,
+        height=560 if img_tag else 76,
     )
