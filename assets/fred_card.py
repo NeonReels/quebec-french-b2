@@ -108,6 +108,21 @@ def _resolve_fred_media(media_path: str) -> Path | None:
     return None
 
 
+@st.cache_data(show_spinner=False)
+def _media_to_data_uri(path_str: str) -> tuple[str, str]:
+    p = Path(path_str)
+    ext = p.suffix.lower()
+    mime = {
+        ".webp": "image/webp",
+        ".gif": "image/gif",
+        ".png": "image/png",
+        ".jpg": "image/jpeg",
+        ".jpeg": "image/jpeg",
+    }.get(ext, "application/octet-stream")
+    b64 = base64.b64encode(p.read_bytes()).decode("utf-8")
+    return mime, b64
+
+
 def render_fred_card(
     title: str = "📜 Fred la marmotte",
     body_fr: str = FRED_GREETING_FR,
@@ -133,6 +148,18 @@ def render_fred_card(
         .parchment-body {font-size: 1.05rem; line-height: 1.65;}
         .parchment-section {margin-top: 12px; padding-top: 10px; border-top: 1px dashed rgba(127, 29, 9, 0.35); font-size: 0.96rem;}
         .parchment-section ul {margin: 6px 0 0 0; padding-left: 18px;}
+        .fred-anim-wrap {
+            margin-top: 10px;
+            border-radius: 12px;
+            overflow: hidden;
+            border: 1.5px solid #c49a5a;
+            background: #f7f1e5;
+        }
+        .fred-anim-wrap img {
+            display: block;
+            width: 100%;
+            height: auto;
+        }
         </style>
         """,
         unsafe_allow_html=True,
@@ -163,8 +190,17 @@ def render_fred_card(
     if show_video:
         media = _resolve_fred_media(video_path)
         if media is not None:
-            if media.suffix.lower() in {".webp", ".gif", ".png", ".jpg", ".jpeg"}:
-                st.image(str(media), use_container_width=True)
+            ext = media.suffix.lower()
+            if ext in {".webp", ".gif", ".png", ".jpg", ".jpeg"}:
+                mime, b64 = _media_to_data_uri(str(media))
+                st.markdown(
+                    f"""
+                    <div class="fred-anim-wrap">
+                        <img src="data:{mime};base64,{b64}" alt="Fred la marmotte" />
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
             else:
                 with st.expander("🎬 Voir l’animation de Fred (5 s)", expanded=False):
                     st.video(str(media), autoplay=False, loop=True, muted=True)
