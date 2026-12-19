@@ -11,12 +11,6 @@ try:
 except ImportError:
     EDGE_TTS_AVAILABLE = False
 
-try:
-    from gtts import gTTS
-    GTTS_AVAILABLE = True
-except ImportError:
-    GTTS_AVAILABLE = False
-
 FRED_GREETING_FR = (
     "Bonjour ! Moi, c’est Fred la marmotte, un vrai Québécois de souche. "
     "Je vais t’aider à réussir tes examens de français B2 dans la bonne humeur et simplement !"
@@ -30,38 +24,25 @@ MALE_VOICES_FR_CA = [
 
 
 @st.cache_data(show_spinner=False, max_entries=200)
-def _synth_fred_mp3_b64(text: str) -> str:
-    if not text.strip():
+def _synth_fred_male_mp3_b64(text: str) -> str:
+    if not text.strip() or not EDGE_TTS_AVAILABLE:
         return ""
 
-    if EDGE_TTS_AVAILABLE:
-        for voice in MALE_VOICES_FR_CA:
-            async def _run(v=voice):
-                communicate = edge_tts.Communicate(text=text, voice=v, rate="-6%", pitch="-14Hz")
-                buf = BytesIO()
-                async for chunk in communicate.stream():
-                    if chunk["type"] == "audio":
-                        buf.write(chunk["data"])
-                return buf.getvalue()
-
-            try:
-                audio_bytes = asyncio.run(_run())
-                if audio_bytes:
-                    return base64.b64encode(audio_bytes).decode("utf-8")
-            except Exception:
-                continue
-
-    if GTTS_AVAILABLE:
-        try:
-            tts = gTTS(text=text, lang="fr", tld="ca", slow=False)
+    for voice in MALE_VOICES_FR_CA:
+        async def _run(v=voice):
+            communicate = edge_tts.Communicate(text=text, voice=v, rate="-6%", pitch="-14Hz")
             buf = BytesIO()
-            tts.write_to_fp(buf)
-            buf.seek(0)
-            data = buf.read()
-            if data:
-                return base64.b64encode(data).decode("utf-8")
+            async for chunk in communicate.stream():
+                if chunk["type"] == "audio":
+                    buf.write(chunk["data"])
+            return buf.getvalue()
+
+        try:
+            audio_bytes = asyncio.run(_run())
+            if audio_bytes:
+                return base64.b64encode(audio_bytes).decode("utf-8")
         except Exception:
-            pass
+            continue
 
     return ""
 
@@ -142,18 +123,12 @@ def render_fred_card(
         unsafe_allow_html=True,
     )
 
-    mp3_b64 = _synth_fred_mp3_b64(body_fr) if show_video else ""
+    mp3_b64 = _synth_fred_male_mp3_b64(body_fr) if show_video else ""
     media = _resolve_fred_media(video_path) if show_video else None
-    img_tag = ""
-    if media is not None:
-        ext = media.suffix.lower()
-        if ext in {".webp", ".gif", ".png", ".jpg", ".jpeg"}:
-            mime, b64 = _media_to_data_uri(str(media))
-            img_tag = (
-                f'<img id="fred-anim-img" src="data:{mime};base64,{b64}" alt="Fred la marmotte" '
-                f'class="fred-img-idle" '
-                f'style="display:block;max-width:420px;width:100%;height:auto;margin:0 auto;border-radius:12px;border:1.5px solid #c49a5a;transition:transform 0.35s ease,filter 0.35s ease;" />'
-            )
+    data_uri = ""
+    if media is not None and media.suffix.lower() in {".webp", ".gif", ".png", ".jpg", ".jpeg"}:
+        mime, b64 = _media_to_data_uri(str(media))
+        data_uri = f"data:{mime};base64,{b64}"
 
     safe_text = (
         body_fr.replace("\\", "\\\\")
@@ -171,47 +146,64 @@ def render_fred_card(
         )
     else:
         audio_html = (
-            f'<button type="button" onclick="speakBrowserTTS()" style="'
+            f'<button type="button" onclick="playFred()" style="'
             f'flex:1;background:#7F1D1D;color:#FAF6EE;border:1.5px solid #5C1313;border-radius:8px;'
             f'padding:9px 14px;cursor:pointer;font-weight:600;font-family:Georgia,serif;font-size:13px;">'
-            f'🔊 Écouter Fred (fr-CA)</button>'
+            f'🔊 Écouter Fred (voix homme)</button>'
         )
 
     components.html(
         f"""
-        <style>
-        .fred-img-speaking {{
-            transform: scale(1.015);
-            box-shadow: 0 8px 20px rgba(127, 29, 29, 0.22);
-        }}
-        .fred-img-idle {{
-            transform: scale(1);
-            filter: saturate(0.92);
-        }}
-        </style>
-        <div style="display:flex;flex-direction:column;gap:10px;">
-            <div style="display:flex;align-items:center;gap:8px;">
+        <div style="display:flex;flex-direction:column;gap:10px;align-items:center;">
+            <div style="display:flex;align-items:center;gap:8px;width:100%;">
                 {audio_html}
+                <button id="fred-stop-btn" type="button" onclick="stopFred()" style="
+                    background:#5C4033;color:#FAF6EE;border:1.5px solid #3a2410;border-radius:8px;
+                    padding:9px 12px;cursor:pointer;font-weight:600;font-family:Georgia,serif;font-size:13px;white-space:nowrap;">
+                    ⏹ Stop
+                </button>
                 <button id="fred-mute-btn" type="button" onclick="toggleFredMute()" style="
                     background:#7F1D1D;color:#FAF6EE;border:1.5px solid #5C1313;border-radius:8px;
-                    padding:9px 14px;cursor:pointer;font-weight:600;font-family:Georgia,serif;font-size:13px;white-space:nowrap;">
+                    padding:9px 12px;cursor:pointer;font-weight:600;font-family:Georgia,serif;font-size:13px;white-space:nowrap;">
                     🔇 Mute
                 </button>
             </div>
-            <div id="fred-anim-box" style="display:{"block" if img_tag else "none"};">
-                {img_tag}
+            <div id="fred-anim-box" style="display:{"block" if data_uri else "none"};width:100%;max-width:420px;">
+                <img id="fred-anim-img" src="{data_uri}" alt="Fred la marmotte"
+                     style="display:none;width:100%;height:auto;border-radius:12px;border:1.5px solid #c49a5a;" />
+                <canvas id="fred-freeze-canvas"
+                        style="display:block;width:100%;height:auto;border-radius:12px;border:1.5px solid #c49a5a;"></canvas>
             </div>
         </div>
         <script>
+        const DATA_URI = "{data_uri}";
         const audioEl = document.getElementById("fred-audio");
         const imgEl = document.getElementById("fred-anim-img");
+        const canvas = document.getElementById("fred-freeze-canvas");
         const muteBtn = document.getElementById("fred-mute-btn");
         let isMuted = false;
 
-        function setSpeakingState(speaking) {{
-            if (!imgEl) return;
-            imgEl.classList.toggle("fred-img-speaking", speaking);
-            imgEl.classList.toggle("fred-img-idle", !speaking);
+        function captureCurrentFrameToCanvas() {{
+            if (!canvas || !imgEl || !imgEl.naturalWidth) return;
+            canvas.width = imgEl.naturalWidth;
+            canvas.height = imgEl.naturalHeight;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(imgEl, 0, 0);
+        }}
+
+        function setAnimationActive(active) {{
+            if (!DATA_URI || !imgEl || !canvas) return;
+            if (active) {{
+                // Reload data URI so animated WebP/GIF restarts cleanly while speaking
+                imgEl.src = "";
+                imgEl.src = DATA_URI;
+                imgEl.style.display = "block";
+                canvas.style.display = "none";
+            }} else {{
+                captureCurrentFrameToCanvas();
+                canvas.style.display = "block";
+                imgEl.style.display = "none";
+            }}
         }}
 
         function syncMuteLabel() {{
@@ -220,8 +212,8 @@ def render_fred_card(
         }}
 
         function pickMaleVoice() {{
-            const voices = window.speechSynthesis.getVoices() || [];
-            const maleHints = ["antoine", "jean", "thomas", "daniel", "henri", "paul", "male", "homme"];
+            const voices = (window.speechSynthesis && window.speechSynthesis.getVoices()) || [];
+            const maleHints = ["antoine", "jean", "thomas", "daniel", "henri", "paul", "male", "homme", "yves", "nicolas"];
             return (
                 voices.find(v => v.lang.toLowerCase().startsWith("fr-ca") && maleHints.some(h => v.name.toLowerCase().includes(h))) ||
                 voices.find(v => v.lang.toLowerCase().startsWith("fr") && maleHints.some(h => v.name.toLowerCase().includes(h))) ||
@@ -230,20 +222,40 @@ def render_fred_card(
             );
         }}
 
-        function speakBrowserTTS() {{
+        function speakBrowserMaleTTS() {{
             if (!("speechSynthesis" in window)) return;
             window.speechSynthesis.cancel();
             const utter = new SpeechSynthesisUtterance("{safe_text}");
             const voice = pickMaleVoice();
             if (voice) utter.voice = voice;
             utter.lang = "fr-CA";
-            utter.pitch = 0.72;
-            utter.rate = 0.95;
+            utter.pitch = 0.65;
+            utter.rate = 0.94;
             utter.volume = isMuted ? 0 : 1;
-            utter.onstart = () => setSpeakingState(true);
-            utter.onend = () => setSpeakingState(false);
-            utter.onerror = () => setSpeakingState(false);
+            utter.onstart = () => setAnimationActive(true);
+            utter.onend = () => setAnimationActive(false);
+            utter.onerror = () => setAnimationActive(false);
             window.speechSynthesis.speak(utter);
+        }}
+
+        function playFred() {{
+            if (audioEl) {{
+                audioEl.currentTime = 0;
+                audioEl.play().catch(() => speakBrowserMaleTTS());
+            }} else {{
+                speakBrowserMaleTTS();
+            }}
+        }}
+
+        function stopFred() {{
+            if (audioEl) {{
+                audioEl.pause();
+                audioEl.currentTime = 0;
+            }}
+            if ("speechSynthesis" in window) {{
+                window.speechSynthesis.cancel();
+            }}
+            setAnimationActive(false);
         }}
 
         function toggleFredMute() {{
@@ -251,20 +263,30 @@ def render_fred_card(
             if (audioEl) audioEl.muted = isMuted;
             if (isMuted && "speechSynthesis" in window) {{
                 window.speechSynthesis.cancel();
-                setSpeakingState(false);
+                setAnimationActive(false);
             }}
             syncMuteLabel();
         }}
 
+        if (imgEl && DATA_URI) {{
+            imgEl.addEventListener("load", () => {{
+                if (canvas && canvas.width === 0 && imgEl.naturalWidth) {{
+                    captureCurrentFrameToCanvas();
+                }}
+            }}, {{ once: true }});
+        }}
+
         if (audioEl) {{
-            audioEl.addEventListener("play", () => setSpeakingState(true));
-            audioEl.addEventListener("ended", () => setSpeakingState(false));
-            audioEl.addEventListener("pause", () => setSpeakingState(false));
+            audioEl.addEventListener("play", () => setAnimationActive(true));
+            audioEl.addEventListener("ended", () => setAnimationActive(false));
+            audioEl.addEventListener("pause", () => {{
+                if (audioEl.ended || audioEl.currentTime === 0) setAnimationActive(false);
+            }});
             if ({str(bool(auto_play)).lower()}) {{
                 audioEl.play().catch(() => {{}});
             }}
         }}
         </script>
         """,
-        height=560 if img_tag else 76,
+        height=560 if data_uri else 76,
     )
