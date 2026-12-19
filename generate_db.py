@@ -5,6 +5,7 @@ import sqlite3
 DB_NAME = "tefaq_quebec.db"
 
 seen_questions = set()
+seen_template_keys = set()
 batch_data = []
 
 
@@ -37,9 +38,15 @@ def init_db():
 
 
 def add_q(level, category, tpl_id, q_text, opts, ans, exp, hint, audio=None):
-    if q_text in seen_questions or len(opts) != 4:
+    template_key = (level, category, tpl_id)
+    if (
+        q_text in seen_questions
+        or template_key in seen_template_keys
+        or len(opts) != 4
+    ):
         return False
     seen_questions.add(q_text)
+    seen_template_keys.add(template_key)
     shuffled = list(opts)
     random.shuffle(shuffled)
     opt_a, opt_b, opt_c, opt_d = shuffled
@@ -156,7 +163,7 @@ def generate_entry_a2_b1():
                 if add_q(
                     "A2_B1_ENTRY",
                     "Passé Composé",
-                    "ENTRY_A2_PC",
+                    f"ENTRY_A2_PC_{inf.upper()}",
                     q,
                     forms,
                     ans,
@@ -189,34 +196,34 @@ def generate_entry_b1_b2():
     ]
     ends_by_verb = {
         "faire": [
-            "ce travail à temps.",
             "un effort supplémentaire.",
+            "ce travail à temps.",
             "la cuisine.",
             "attention à la sécurité.",
         ],
         "aller": [
-            "au bureau demain.",
-            "à la réunion.",
             "à la bibliothèque.",
+            "à la réunion.",
+            "au bureau demain.",
             "chez le médecin.",
         ],
         "savoir": [
-            "la vérité.",
-            "répondre à la question.",
             "où se trouve le dossier.",
             "comment résoudre ce problème.",
+            "la vérité.",
+            "répondre à la question.",
         ],
         "pouvoir": [
+            "assister à la réunion.",
             "faire ce travail à temps.",
             "aller au bureau demain.",
             "dire la vérité.",
             "réussir l'examen.",
-            "assister à la réunion.",
         ],
         "prendre": [
+            "des mesures concrètes.",
             "une décision rapide.",
             "le train de 8 h.",
-            "des mesures concrètes.",
             "une pause.",
             "la parole.",
         ],
@@ -236,7 +243,7 @@ def generate_entry_b1_b2():
                 if add_q(
                     "B1_B2_ENTRY",
                     "Subjonctif Présent",
-                    "ENTRY_B1_SUBJ",
+                    f"ENTRY_B1_SUBJ_{inf.upper()}",
                     q,
                     forms,
                     forms[0],
@@ -313,7 +320,7 @@ def generate_b1(limit=3000):
                     )
                     audio = q_text.replace("___", conn)
                     if add_q(
-                        "B1", topic, "B1_QC_CONN", q_text, options, conn, exp,
+                        "B1", topic, f"B1_QC_CONN_{conn.upper().replace(' ', '_')}", q_text, options, conn, exp,
                         f"Catégorie : {topic}.", audio
                     ):
                         count += 1
@@ -388,7 +395,7 @@ def generate_b2(limit=3000):
                     )
                     audio = q_text.replace("___", conn)
                     if add_q(
-                        "B2", topic, "B2_PRO_MEDIA", q_text, options, conn, exp,
+                        "B2", topic, f"B2_PRO_MEDIA_{conn.upper().replace(' ', '_')}", q_text, options, conn, exp,
                         f"Registre soutenu : {topic}.", audio
                     ):
                         count += 1
@@ -410,11 +417,16 @@ def save_and_index(conn):
     c.execute("CREATE INDEX idx_questions_level ON questions(level)")
     c.execute("CREATE INDEX idx_questions_category ON questions(category)")
     c.execute("CREATE INDEX idx_questions_template ON questions(template_id)")
+    c.execute(
+        "CREATE UNIQUE INDEX idx_questions_template_unique "
+        "ON questions(level, category, template_id)"
+    )
     conn.commit()
 
 
 def main():
     seen_questions.clear()
+    seen_template_keys.clear()
     batch_data.clear()
     conn = init_db()
     entry_a2_b1 = generate_entry_a2_b1()
@@ -422,6 +434,7 @@ def main():
     b1_total = generate_b1(limit=3000)
     b2_total = generate_b2(limit=3000)
     save_and_index(conn)
+    conn.execute("VACUUM")
     conn.close()
     print(
         f"DB ready: A2_B1_ENTRY={entry_a2_b1}, B1_B2_ENTRY={entry_b1_b2}, "
