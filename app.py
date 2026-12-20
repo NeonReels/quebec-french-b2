@@ -1,7 +1,10 @@
 import hashlib
+import hmac
+import json
 import logging
 import os
 import random
+import secrets
 import sqlite3
 from datetime import datetime
 from io import BytesIO
@@ -189,6 +192,11 @@ def ensure_database_ready():
         )
         """
     )
+    user_columns = {
+        row["name"] for row in cur.execute("PRAGMA table_info(users)").fetchall()
+    }
+    if "recovery_code_hash" not in user_columns:
+        cur.execute("ALTER TABLE users ADD COLUMN recovery_code_hash TEXT")
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS user_seen_questions (
@@ -219,6 +227,37 @@ def ensure_database_ready():
 
 def hash_password(password: str) -> str:
     return hashlib.sha256(password.strip().encode("utf-8")).hexdigest()
+
+
+def hash_recovery_code(recovery_code: str) -> str:
+    salt = secrets.token_bytes(16)
+    digest = hashlib.pbkdf2_hmac(
+        "sha256", recovery_code.strip().casefold().encode("utf-8"), salt, 200_000
+    )
+    return f"pbkdf2_sha256${salt.hex()}${digest.hex()}"
+
+
+def verify_recovery_code(recovery_code: str, stored_hash: str | None) -> bool:
+    if not stored_hash:
+        return False
+    try:
+        algorithm, salt_hex, digest_hex = stored_hash.split("$")
+        if algorithm != "pbkdf2_sha256":
+            return False
+        expected = bytes.fromhex(digest_hex)
+        actual = hashlib.pbkdf2_hmac(
+            "sha256",
+            recovery_code.strip().casefold().encode("utf-8"),
+            bytes.fromhex(salt_hex),
+            200_000,
+        )
+        return hmac.compare_digest(actual, expected)
+    except ValueError:
+        return False
+
+
+def _validate_recovery_code(recovery_code: str) -> bool:
+    return len(recovery_code.strip()) >= 8
 
 
 def get_quebec_today_str() -> str:
@@ -256,25 +295,41 @@ def load_user_by_id(user_id: int):
     return dict(row) if row else None
 
 
-def register_user(username: str, password: str, current_stage: str = "b1"):
+def register_user(
+    username: str,
+    password: str,
+    current_stage: str = "b1",
+    recovery_code: str = "",
+):
     clean_user = username.strip().lower()
     if len(clean_user) < 3 or len(password.strip()) < 4:
         return False, "Le nom d'utilisateur (min. 3 caractères) et le mot de passe (min. 4 caractères) sont requis."
+    if not _validate_recovery_code(recovery_code):
+        return False, "Le code de récupération doit contenir au moins 8 caractères."
     if current_stage not in ("b1", "b2"):
         return False, "Accès refusé : un test de classement valide (≥ 60 %) est requis pour créer un compte."
     conn = get_db_connection()
     try:
         today_qc = get_quebec_today_str()
         pw_hash = hash_password(password)
+        recovery_hash = hash_recovery_code(recovery_code)
         cur = conn.cursor()
         cur.execute(
             """
             INSERT INTO users (
-                username, password_hash, current_stage, b1_lesson, b2_lesson,
-                syrup_liters, leaves_count, last_leaf_date, shield_active, created_at
-            ) VALUES (?, ?, ?, 1, 1, 2.50, 5, ?, 0, ?)
+                username, password_hash, recovery_code_hash, current_stage,
+                b1_lesson, b2_lesson, syrup_liters, leaves_count, last_leaf_date,
+                shield_active, created_at
+            ) VALUES (?, ?, ?, ?, 1, 1, 2.50, 5, ?, 0, ?)
             """,
-            (clean_user, pw_hash, current_stage, today_qc, datetime.now(QC_TZ).isoformat()),
+            (
+                clean_user,
+                pw_hash,
+                recovery_hash,
+                current_stage,
+                today_qc,
+                datetime.now(QC_TZ).isoformat(),
+            ),
         )
         conn.commit()
         new_id = cur.lastrowid
@@ -305,6 +360,42 @@ def login_user(username: str, password: str):
         sync_user_to_session(row)
         return True, "Connexion réussie."
     return False, "Nom d'utilisateur ou mot de passe incorrect."
+
+
+def save_recovery_code(user_id: int, recovery_code: str):
+    if not _validate_recovery_code(recovery_code):
+        return False, "Le code de récupération doit contenir au moins 8 caractères."
+    conn = get_db_connection()
+    cur = conn.execute(
+        "UPDATE users SET recovery_code_hash = ? WHERE id = ?",
+        (hash_recovery_code(recovery_code), user_id),
+    )
+    conn.commit()
+    conn.close()
+    if cur.rowcount:
+        return True, "Code de récupération enregistré."
+    return False, "Profil introuvable."
+
+
+def reset_password(username: str, recovery_code: str, new_password: str):
+    clean_user = username.strip().lower()
+    if len(new_password.strip()) < 4:
+        return False, "Le mot de passe doit contenir au moins 4 caractères."
+    conn = get_db_connection()
+    row = conn.execute(
+        "SELECT id, recovery_code_hash FROM users WHERE username = ?",
+        (clean_user,),
+    ).fetchone()
+    if not row or not verify_recovery_code(recovery_code, row["recovery_code_hash"]):
+        conn.close()
+        return False, "Nom d'utilisateur ou code de récupération incorrect."
+    conn.execute(
+        "UPDATE users SET password_hash = ? WHERE id = ?",
+        (hash_password(new_password), row["id"]),
+    )
+    conn.commit()
+    conn.close()
+    return True, "Mot de passe réinitialisé. Vous pouvez maintenant vous connecter."
 
 
 def save_user_progress(user_data: dict):
@@ -736,6 +827,46 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
 
 
 def fetch_placement_40_questions():
+    placement_path = os.path.join(os.path.dirname(__file__), "data.json")
+    if os.path.exists(placement_path):
+        with open(placement_path, encoding="utf-8") as placement_file:
+            placement_data = json.load(placement_file).get("placement_test", [])
+        if len(placement_data) >= 40 and all(
+            isinstance(item, dict)
+            and isinstance(item.get("question"), str)
+            and isinstance(item.get("options"), list)
+            and len(item["options"]) >= 2
+            and item.get("answer") in item["options"]
+            for item in placement_data[:40]
+        ):
+            calibrated = []
+            for index, item in enumerate(placement_data[:40]):
+                options = list(item["options"])
+                random.shuffle(options)
+                if index < 20:
+                    level, category = "A2", "Vocabulaire et grammaire de base"
+                elif index < 35:
+                    level, category = "B1", "Grammaire et compréhension intermédiaires"
+                else:
+                    level, category = "B2", "Grammaire avancée"
+                calibrated.append(
+                    {
+                        "id": -(index + 1),
+                        "level": level,
+                        "category": category,
+                        "question_text": item["question"],
+                        "audio_text": item["question"],
+                        "option_a": options[0],
+                        "option_b": options[1],
+                        "option_c": options[2] if len(options) > 2 else "",
+                        "option_d": options[3] if len(options) > 3 else "",
+                        "correct_option": item["answer"],
+                        "explanation": item.get("explanation", ""),
+                    }
+                )
+            return calibrated
+        logging.warning("The curated placement set is invalid; using database questions.")
+
     part_a2_b1 = fetch_session_questions(None, "A2_B1_ENTRY", count=30)
     if len(part_a2_b1) < 30:
         part_a2_b1 += fetch_session_questions(None, "B1", count=30 - len(part_a2_b1))
@@ -790,7 +921,7 @@ def mark_question_seen(user_id: int, question_id: int):
 # =====================================================================
 def render_guest_placement_test():
     st.markdown(
-        "<h2 style='text-align:center;'>📝 Test de classement initial (40 questions : 30 A2→B1 + 10 B1→B2)</h2>",
+        "<h2 style='text-align:center;'>📝 Test de classement initial (40 questions progressives : A2 à B2)</h2>",
         unsafe_allow_html=True,
     )
     if "guest_questions" not in st.session_state or not st.session_state["guest_questions"]:
@@ -819,7 +950,7 @@ def render_guest_placement_test():
             st.session_state["guest_placement_active"] = False
             st.error(f"⛔ Score : {score}/{total_q} ({pct:.1f}%). Accès bloqué (< 60 %).")
             return
-        current_stage = "b2" if pct > 80.0 else "b1"
+        current_stage = "b2" if pct >= 90.0 else "b1"
         st.session_state["guest_placement_blocked"] = False
         st.session_state["current_stage"] = current_stage
         st.session_state["recommended_stage"] = current_stage
@@ -908,7 +1039,9 @@ def render_auth_screen():
             st.session_state["guest_questions"] = []
             st.rerun()
 
-    tab_login, tab_reg = st.tabs(["🔑 Connexion", "📝 Inscription"])
+    tab_login, tab_reset, tab_reg = st.tabs(
+        ["🔑 Connexion", "🔄 Mot de passe oublié / Réinitialiser", "📝 Inscription"]
+    )
     with tab_login:
         with st.form("login_form"):
             u_login = st.text_input("Nom d'utilisateur")
@@ -919,6 +1052,21 @@ def render_auth_screen():
                     st.rerun()
                 else:
                     st.error(msg)
+    with tab_reset:
+        with st.form("password_reset_form"):
+            u_reset = st.text_input("Nom d'utilisateur")
+            recovery_code = st.text_input("Code de récupération", type="password")
+            p_reset = st.text_input("Nouveau mot de passe", type="password")
+            p_reset_confirm = st.text_input("Confirmer le mot de passe", type="password")
+            if st.form_submit_button("Réinitialiser le mot de passe", use_container_width=True):
+                if p_reset != p_reset_confirm:
+                    st.error("Les mots de passe ne correspondent pas.")
+                else:
+                    ok, msg = reset_password(u_reset, recovery_code, p_reset)
+                    if ok:
+                        st.success(msg)
+                    else:
+                        st.error(msg)
     with tab_reg:
         if not st.session_state.get("guest_placement_done"):
             st.warning("Réussissez d'abord le test de classement (≥ 60 %) pour créer un compte.")
@@ -927,8 +1075,16 @@ def render_auth_screen():
             with st.form("register_form"):
                 u_reg = st.text_input("Nom d'utilisateur")
                 p_reg = st.text_input("Mot de passe", type="password")
+                recovery_reg = st.text_input(
+                    "Code de récupération (à conserver)", type="password"
+                )
                 if st.form_submit_button("Créer mon compte", use_container_width=True):
-                    ok, msg = register_user(u_reg, p_reg, current_stage=stage_to_assign)
+                    ok, msg = register_user(
+                        u_reg,
+                        p_reg,
+                        current_stage=stage_to_assign,
+                        recovery_code=recovery_reg,
+                    )
                     if ok:
                         st.rerun()
                     else:
@@ -984,6 +1140,16 @@ def render_main_app():
             unsafe_allow_html=True,
         )
         st.markdown(render_syrup_bottle_svg(float(user["syrup_liters"])), unsafe_allow_html=True)
+        with st.expander("Code de récupération"):
+            st.caption("Créez ou remplacez le code utilisé pour réinitialiser votre mot de passe.")
+            with st.form("recovery_code_form"):
+                recovery_code = st.text_input("Nouveau code (8 caractères minimum)", type="password")
+                if st.form_submit_button("Enregistrer le code"):
+                    ok, msg = save_recovery_code(user["id"], recovery_code)
+                    if ok:
+                        st.success(msg)
+                    else:
+                        st.error(msg)
         if st.button("🚪 Se déconnecter", use_container_width=True):
             for k in list(st.session_state.keys()):
                 del st.session_state[k]

@@ -1,5 +1,6 @@
 import asyncio
 import base64
+import json
 from io import BytesIO
 from pathlib import Path
 import streamlit as st
@@ -153,11 +154,12 @@ def render_fred_card(
         end_uri = f"data:{mime_e};base64,{b64_e}"
 
     safe_text = (
-        spoken_text.replace("\\", "\\\\")
-        .replace("'", "\\'")
-        .replace('"', '\\"')
-        .replace("\n", " ")
+        json.dumps(spoken_text, ensure_ascii=False)
+        .replace("<", "\\u003c")
+        .replace(">", "\\u003e")
+        .replace("&", "\\u0026")
     )
+    caption_height = min(420, max(20, ((len(spoken_text) + 54) // 55) * 20))
 
     auto_attr = "autoplay" if auto_play else ""
     if mp3_b64:
@@ -226,6 +228,7 @@ def render_fred_card(
                     🔇 Mute
                 </button>
             </div>
+            <div id="fred-caption" style="width:100%;max-width:420px;color:#3a2410;font:14px/1.5 Georgia,serif;"></div>
             <div id="fred-anim-box" style="display:{"block" if anim_uri else "none"};width:100%;max-width:420px;">
                 <div class="fred-stage">
                     <img id="fred-anim-img" class="fred-layer" src="{anim_uri}" alt="Fred animation" />
@@ -241,9 +244,17 @@ def render_fred_card(
         const endImg = document.getElementById("fred-end-img");
         const statusEl = document.getElementById("fred-status");
         const muteBtn = document.getElementById("fred-mute-btn");
+        const captionEl = document.getElementById("fred-caption");
+        const SPOKEN_TEXT = {safe_text};
+        if (captionEl) captionEl.textContent = SPOKEN_TEXT;
         let isMuted = false;
+        let stoppedByUser = false;
+        let fallbackTimer = null;
+        let speechFallbackTimer = null;
 
-        function setSpeakingUI(speaking) {{
+        function setPlaybackState(state, message = "") {{
+            const speaking = state === "speaking";
+            if (speaking) stoppedByUser = false;
             if (animImg && endImg) {{
                 if (speaking && ANIM_URI) {{
                     animImg.src = "";
@@ -256,7 +267,39 @@ def render_fred_card(
                 }}
             }}
             if (statusEl) {{
-                statusEl.textContent = speaking ? "🎙️ Fred parle..." : "Commençons !";
+                const labels = {{
+                    speaking: "🎙️ Fred parle...",
+                    paused: "⏸️ Lecture en pause",
+                    ended: "Commençons !",
+                    idle: "Commençons !"
+                }};
+                statusEl.textContent = message || labels[state] || labels.idle;
+            }}
+        }}
+
+        function clearAudioFallback() {{
+            if (fallbackTimer !== null) {{
+                window.clearTimeout(fallbackTimer);
+                fallbackTimer = null;
+            }}
+        }}
+
+        function scheduleAudioFallback() {{
+            clearAudioFallback();
+            if (!audioEl || !Number.isFinite(audioEl.duration)) return;
+            const remainingMs = Math.max(0, audioEl.duration - audioEl.currentTime) * 1000;
+            fallbackTimer = window.setTimeout(() => {{
+                fallbackTimer = null;
+                if (!audioEl.paused && audioEl.currentTime >= audioEl.duration - 1) {{
+                    setPlaybackState("ended");
+                }}
+            }}, remainingMs + 1500);
+        }}
+
+        function clearSpeechFallback() {{
+            if (speechFallbackTimer !== null) {{
+                window.clearTimeout(speechFallbackTimer);
+                speechFallbackTimer = null;
             }}
         }}
 
@@ -277,22 +320,42 @@ def render_fred_card(
         }}
 
         function speakBrowserMaleTTS() {{
-            if (!("speechSynthesis" in window)) return;
+            if (!("speechSynthesis" in window) || !("SpeechSynthesisUtterance" in window)) {{
+                setPlaybackState("ended", "La lecture vocale n’est pas prise en charge.");
+                return;
+            }}
             window.speechSynthesis.cancel();
-            const utter = new SpeechSynthesisUtterance("{safe_text}");
+            const utter = new SpeechSynthesisUtterance(SPOKEN_TEXT);
             const voice = pickMaleVoice();
             if (voice) utter.voice = voice;
             utter.lang = "fr-CA";
             utter.pitch = 0.62;
             utter.rate = 0.94;
             utter.volume = isMuted ? 0 : 1;
-            utter.onstart = () => setSpeakingUI(true);
-            utter.onend = () => setSpeakingUI(false);
-            utter.onerror = () => setSpeakingUI(false);
+            utter.onstart = () => {{
+                setPlaybackState("speaking");
+                clearSpeechFallback();
+                speechFallbackTimer = window.setTimeout(() => {{
+                    speechFallbackTimer = null;
+                    if (window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+                    setPlaybackState("ended");
+                }}, Math.max(4000, SPOKEN_TEXT.trim().split(/\\s+/).length * 700));
+            }};
+            utter.onend = () => {{
+                clearSpeechFallback();
+                setPlaybackState("ended");
+            }};
+            utter.onerror = () => {{
+                clearSpeechFallback();
+                setPlaybackState("ended", "La lecture vocale a été interrompue.");
+            }};
             window.speechSynthesis.speak(utter);
         }}
 
         function stopFred() {{
+            stoppedByUser = true;
+            clearAudioFallback();
+            clearSpeechFallback();
             if (audioEl) {{
                 audioEl.pause();
                 audioEl.currentTime = 0;
@@ -300,28 +363,61 @@ def render_fred_card(
             if ("speechSynthesis" in window) {{
                 window.speechSynthesis.cancel();
             }}
-            setSpeakingUI(false);
+            setPlaybackState("idle");
         }}
 
         function toggleFredMute() {{
             isMuted = !isMuted;
             if (audioEl) audioEl.muted = isMuted;
-            if (isMuted && "speechSynthesis" in window) {{
+            if (isMuted && !audioEl && "speechSynthesis" in window) {{
+                clearSpeechFallback();
                 window.speechSynthesis.cancel();
-                setSpeakingUI(false);
+                setPlaybackState("ended");
             }}
             syncMuteLabel();
         }}
 
         if (audioEl) {{
-            audioEl.addEventListener("play", () => setSpeakingUI(true));
-            audioEl.addEventListener("ended", () => setSpeakingUI(false));
-            audioEl.addEventListener("pause", () => setSpeakingUI(false));
+            audioEl.addEventListener("playing", () => {{
+                stoppedByUser = false;
+                setPlaybackState("speaking");
+                scheduleAudioFallback();
+            }});
+            audioEl.addEventListener("loadedmetadata", scheduleAudioFallback);
+            audioEl.addEventListener("durationchange", scheduleAudioFallback);
+            audioEl.addEventListener("timeupdate", () => {{
+                if (Number.isFinite(audioEl.duration) &&
+                    audioEl.currentTime >= audioEl.duration - 0.1) {{
+                    clearAudioFallback();
+                    setPlaybackState("ended");
+                }}
+            }});
+            audioEl.addEventListener("seeked", () => {{
+                if (!audioEl.paused) scheduleAudioFallback();
+            }});
+            audioEl.addEventListener("ended", () => {{
+                clearAudioFallback();
+                setPlaybackState("ended");
+            }});
+            audioEl.addEventListener("pause", () => {{
+                clearAudioFallback();
+                setPlaybackState(
+                    stoppedByUser ? "idle" :
+                    Number.isFinite(audioEl.duration) &&
+                    audioEl.currentTime >= audioEl.duration - 0.25 ? "ended" : "paused"
+                );
+            }});
+            audioEl.addEventListener("error", () => {{
+                clearAudioFallback();
+                setPlaybackState("ended", "La lecture audio est indisponible.");
+            }});
             if ({str(bool(auto_play)).lower()}) {{
-                audioEl.play().catch(() => {{}});
+                audioEl.play().catch(() => {{
+                    setPlaybackState("idle", "Lecture automatique bloquée — appuyez sur lecture.");
+                }});
             }}
         }}
         </script>
         """,
-        height=610 if anim_uri else 76,
+        height=(610 if anim_uri else 76) + caption_height,
     )
