@@ -67,7 +67,7 @@ def add_q(level, category, tpl_id, q_text, opts, ans, exp, hint, audio=None):
     return True
 
 
-def generate_entry_a2_b1():
+def generate_entry_a2_b1(target_count=150):
     subjects = [
         ("Je", "suis", "ai", "vais", "fais"),
         ("Tu", "es", "as", "vas", "fais"),
@@ -80,35 +80,45 @@ def generate_entry_a2_b1():
     ]
     places = [
         ("à la séance de consultation", "pour présenter les observations recueillies"),
-        ("au supermarché", "pour acheter du pain"),
-        ("à la pharmacie", "pour chercher des médicaments"),
-        ("au cinéma", "avec des amis"),
-        ("à l'aéroport", "pour prendre l'avion"),
-        ("au parc", "pour marcher"),
-        ("à l'école", "tous les matins"),
-        ("au restaurant", "ce soir"),
-        ("à la banque", "pour déposer un chèque"),
-        ("au musée", "ce week-end"),
+        ("à la réunion du comité", "pour examiner les soumissions reçues"),
+        ("à la rencontre des résidents", "pour discuter du dossier"),
+        ("à la consultation publique", "pour faire valoir les réserves du comité"),
+        ("au bureau du comité", "pour étudier le dossier"),
+        ("à la séance d’information des résidents", "pour expliquer les répercussions possibles"),
+        ("à la rencontre du comité", "pour comparer les soumissions"),
+        ("à l’audience de consultation", "pour présenter les conclusions du dossier"),
+        ("à la table de consultation des résidents", "pour discuter des options"),
+        ("à la réunion du comité", "pour présenter l’analyse des soumissions"),
     ]
     objects = [
         ("accès au dossier complet avant la séance de consultation", "avoir"),
         ("valoir mes réserves lors de la consultation publique", "faire"),
         ("conscient des répercussions possibles de cette mesure", "être"),
-        ("une voiture bleue", "avoir"),
-        ("la cuisine", "faire"),
-        ("en retard", "être"),
-        ("deux frères", "avoir"),
-        ("du vélo", "faire"),
-        ("content(e)", "être"),
-        ("beaucoup de travail", "avoir"),
-        ("les courses", "faire"),
-        ("prêt(e)", "être"),
+        ("une copie du dossier de consultation", "avoir"),
+        ("la synthèse des soumissions au comité", "faire"),
+        ("en retard à la séance de consultation", "être"),
+        ("deux exemplaires du dossier", "avoir"),
+        ("le suivi des soumissions du comité", "faire"),
+        ("satisfait(e) des résultats de la consultation", "être"),
+        ("beaucoup de travail pour le comité", "avoir"),
+        ("les vérifications du dossier", "faire"),
+        ("prêt(e) à présenter les observations au comité", "être"),
     ]
+    verbs_pc = [
+        ("manger", "ai mangé", "a mangé", "avons mangé", "ont mangé"),
+        ("finir", "ai fini", "a fini", "avons fini", "ont fini"),
+        ("vendre", "ai vendu", "a vendu", "avons vendu", "ont vendu"),
+        ("choisir", "ai choisi", "a choisi", "avons choisi", "ont choisi"),
+    ]
+    subjs_pc = [("J'", 1), ("Il", 2), ("Elle", 2), ("Nous", 3), ("Ils", 4), ("Elles", 4)]
 
     count = 0
-    for subj, v_etre, v_avoir, v_aller, v_faire in subjects:
-        for place, reason in places:
-            if count >= 200:
+    present_target = target_count - min(target_count, len(verbs_pc) * len(subjs_pc))
+    for subject_index, (subj, v_etre, v_avoir, v_aller, v_faire) in enumerate(subjects, 1):
+        if count >= present_target:
+            break
+        for place_index, (place, reason) in enumerate(places, 1):
+            if count >= present_target:
                 break
             q = f"Complétez en respectant le registre formel : {subj} ___ {place} {reason}."
             explanation = (
@@ -118,7 +128,7 @@ def generate_entry_a2_b1():
             if add_q(
                 "A2_B1_ENTRY",
                 "Verbe Aller",
-                "ENTRY_A2_ALLER",
+                f"ENTRY_A2_ALLER_{subject_index:02d}_{place_index:02d}",
                 q,
                 [v_aller, v_etre, v_avoir, v_faire],
                 v_aller,
@@ -127,8 +137,10 @@ def generate_entry_a2_b1():
             ):
                 count += 1
 
-        for obj, v_type in objects:
-            if count >= 200:
+        if count >= present_target:
+            break
+        for object_index, (obj, v_type) in enumerate(objects, 1):
+            if count >= present_target:
                 break
             ans = v_avoir if v_type == "avoir" else (v_faire if v_type == "faire" else v_etre)
             subject_text = "J'" if subj == "Je" and v_type == "avoir" else subj
@@ -152,7 +164,7 @@ def generate_entry_a2_b1():
             if add_q(
                 "A2_B1_ENTRY",
                 f"Verbe {v_type.capitalize()}",
-                f"ENTRY_A2_{v_type.upper()}",
+                f"ENTRY_A2_{v_type.upper()}_{subject_index:02d}_{object_index:02d}",
                 q,
                 [v_etre, v_avoir, v_aller, v_faire],
                 ans,
@@ -161,12 +173,6 @@ def generate_entry_a2_b1():
             ):
                 count += 1
 
-    verbs_pc = [
-        ("manger", "ai mangé", "a mangé", "avons mangé", "ont mangé"),
-        ("finir", "ai fini", "a fini", "avons fini", "ont fini"),
-        ("vendre", "ai vendu", "a vendu", "avons vendu", "ont vendu"),
-        ("choisir", "ai choisi", "a choisi", "avons choisi", "ont choisi"),
-    ]
     contexts_pc = {
         "manger": (
             "Lors de la séance de consultation",
@@ -185,10 +191,9 @@ def generate_entry_a2_b1():
             "une solution moins coûteuse.",
         ),
     }
-    subjs_pc = [("J'", 1), ("Il", 2), ("Elle", 2), ("Nous", 3), ("Ils", 4), ("Elles", 4)]
-    for inf, c1, c2, c3, c4 in verbs_pc:
-        for s, idx in subjs_pc:
-            if count >= 300:
+    for verb_index, (inf, c1, c2, c3, c4) in enumerate(verbs_pc, 1):
+        for subject_index, (s, idx) in enumerate(subjs_pc, 1):
+            if count >= target_count:
                 return count
             forms = [c1, c2, c3, c4]
             ans = forms[idx - 1]
@@ -208,7 +213,7 @@ def generate_entry_a2_b1():
             if add_q(
                 "A2_B1_ENTRY",
                 "Passé Composé",
-                f"ENTRY_A2_PC_{inf.upper()}",
+                f"ENTRY_A2_PC_{verb_index:02d}_{subject_index:02d}",
                 q,
                 forms,
                 ans,
@@ -219,7 +224,7 @@ def generate_entry_a2_b1():
     return count
 
 
-def generate_entry_b1_b2():
+def generate_entry_b1_b2(target_count=50):
     triggers = [
         "Il faut que",
         "Je souhaite que",
@@ -275,10 +280,10 @@ def generate_entry_b1_b2():
     }
 
     count = 0
-    for trig in triggers:
-        for inf, subj_f, ind_f, fut_f, imp_f in verbs:
-            for end in ends_by_verb[inf]:
-                if count >= 150:
+    for trigger_index, trig in enumerate(triggers, 1):
+        for verb_index, (inf, subj_f, ind_f, fut_f, imp_f) in enumerate(verbs, 1):
+            for ending_index, end in enumerate(ends_by_verb[inf], 1):
+                if count >= target_count:
                     return count
                 subject = subj_f.split(" ", 1)[0]
                 question_trigger = trig[:-3] + "qu'" if subject in {"il", "elle"} and trig.endswith("que") else trig
@@ -288,7 +293,7 @@ def generate_entry_b1_b2():
                 if add_q(
                     "B1_B2_ENTRY",
                     "Subjonctif Présent",
-                    f"ENTRY_B1_SUBJ_{inf.upper()}",
+                    f"ENTRY_B1_SUBJ_{trigger_index:02d}_{verb_index:02d}_{ending_index:02d}",
                     q,
                     forms,
                     forms[0],
