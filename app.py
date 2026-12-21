@@ -827,46 +827,6 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
 
 
 def fetch_placement_40_questions():
-    placement_path = os.path.join(os.path.dirname(__file__), "data.json")
-    if os.path.exists(placement_path):
-        with open(placement_path, encoding="utf-8") as placement_file:
-            placement_data = json.load(placement_file).get("placement_test", [])
-        if len(placement_data) >= 40 and all(
-            isinstance(item, dict)
-            and isinstance(item.get("question"), str)
-            and isinstance(item.get("options"), list)
-            and len(item["options"]) >= 2
-            and item.get("answer") in item["options"]
-            for item in placement_data[:40]
-        ):
-            calibrated = []
-            for index, item in enumerate(placement_data[:40]):
-                options = list(item["options"])
-                random.shuffle(options)
-                if index < 20:
-                    level, category = "A2", "Vocabulaire et grammaire de base"
-                elif index < 35:
-                    level, category = "B1", "Grammaire et compréhension intermédiaires"
-                else:
-                    level, category = "B2", "Grammaire avancée"
-                calibrated.append(
-                    {
-                        "id": -(index + 1),
-                        "level": level,
-                        "category": category,
-                        "question_text": item["question"],
-                        "audio_text": item["question"],
-                        "option_a": options[0],
-                        "option_b": options[1],
-                        "option_c": options[2] if len(options) > 2 else "",
-                        "option_d": options[3] if len(options) > 3 else "",
-                        "correct_option": item["answer"],
-                        "explanation": item.get("explanation", ""),
-                    }
-                )
-            return calibrated
-        logging.warning("The curated placement set is invalid; using database questions.")
-
     part_a2_b1 = fetch_session_questions(None, "A2_B1_ENTRY", count=30)
     if len(part_a2_b1) < 30:
         part_a2_b1 += fetch_session_questions(None, "B1", count=30 - len(part_a2_b1))
@@ -881,6 +841,49 @@ def fetch_placement_40_questions():
             seen_tpl.add(tpl)
             seen_ids.add(q["id"])
             combined.append(q)
+
+    if len(combined) < 40:
+        placement_path = os.path.join(os.path.dirname(__file__), "data.json")
+        if os.path.exists(placement_path):
+            with open(placement_path, encoding="utf-8") as placement_file:
+                placement_data = json.load(placement_file).get("placement_test", [])
+            seen_questions = {q.get("question_text") for q in combined}
+            for index, item in enumerate(placement_data):
+                if (
+                    len(combined) >= 40
+                    or not isinstance(item, dict)
+                    or not isinstance(item.get("question"), str)
+                    or not isinstance(item.get("options"), list)
+                    or len(item["options"]) < 2
+                    or item.get("answer") not in item["options"]
+                    or item["question"] in seen_questions
+                ):
+                    continue
+                options = list(item["options"])
+                random.shuffle(options)
+                position = len(combined)
+                if position < 20:
+                    level, category = "A2", "Vocabulaire et grammaire de base"
+                elif position < 35:
+                    level, category = "B1", "Grammaire et compréhension intermédiaires"
+                else:
+                    level, category = "B2", "Grammaire avancée"
+                combined.append(
+                    {
+                        "id": -(index + 1),
+                        "level": level,
+                        "category": category,
+                        "question_text": item["question"],
+                        "audio_text": item["question"],
+                        "option_a": options[0],
+                        "option_b": options[1],
+                        "option_c": options[2] if len(options) > 2 else "",
+                        "option_d": options[3] if len(options) > 3 else "",
+                        "correct_option": item["answer"],
+                        "explanation": item.get("explanation", ""),
+                    }
+                )
+                seen_questions.add(item["question"])
 
     if len(combined) < 40 and QUESTION_ENGINE_AVAILABLE:
         missing = 40 - len(combined)
@@ -901,7 +904,11 @@ def fetch_placement_40_questions():
                 seed=seed,
             )
         for item in engine_items[:missing]:
-            combined.append(_normalize_engine_item(item))
+            normalized = _normalize_engine_item(item)
+            if normalized.get("question_text") not in {
+                q.get("question_text") for q in combined
+            }:
+                combined.append(normalized)
 
     return combined[:40]
 
