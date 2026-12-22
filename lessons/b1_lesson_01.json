@@ -1,0 +1,151 @@
+{
+  "id": "b1_lesson_01",
+  "level": "B1",
+  "title": "Le logement et les droits des locataires",
+  "vocabulary": [
+    {
+      "id": "bail",
+      "word": "bail",
+      "definition": "Contrat qui précise les conditions de location d’un logement entre le propriétaire et la personne qui l’occupe.",
+      "example": "Avant de signer le bail, Nadia lit toutes les conditions.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "hausse",
+      "word": "hausse",
+      "definition": "Augmentation d’un prix, d’un montant ou d’une quantité.",
+      "example": "Le propriétaire propose une hausse du loyer pour l’année prochaine.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "préavis",
+      "word": "préavis",
+      "definition": "Message transmis à l’avance pour annoncer une décision ou un changement.",
+      "example": "Le locataire doit respecter le délai de préavis prévu par la loi.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "locataire",
+      "word": "locataire",
+      "definition": "Personne qui loue un logement ou un local à un propriétaire.",
+      "example": "La locataire conserve une copie de tous les documents signés.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "recours",
+      "word": "recours",
+      "definition": "Démarche entreprise pour faire respecter un droit ou contester une décision.",
+      "example": "En cas de désaccord, le locataire peut demander conseil sur les recours possibles.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    }
+  ],
+  "grammar": [
+    {
+      "id": "subjonctif_present_verifier",
+      "title": "Le subjonctif présent du verbe vérifier",
+      "explanation": "Le subjonctif présent s’emploie notamment après une expression de nécessité comme « il faut que ». Pour le verbe vérifier : que je vérifie, que tu vérifies, qu’il ou elle vérifie, que nous vérifiions, que vous vérifiiez, qu’ils ou elles vérifient.",
+      "example": "Il faut que le locataire vérifie les conditions de son bail.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    }
+  ],
+  "listening": [
+    {
+      "id": "audio_1",
+      "instruction": "Écoutez l’avis du propriétaire, puis répondez à la question sans consulter de transcription.",
+      "audio_text": "Bonjour, je vous informe que le loyer pourrait connaître une hausse à partir du mois de juillet. Votre bail actuel se termine le trente juin. Prenez le temps de vérifier les conditions et de me répondre avant la date indiquée dans votre avis.",
+      "media_mode": "audio_only",
+      "audio_enabled": true,
+      "show_transcript_before_answer": false
+    },
+    {
+      "id": "audio_2",
+      "instruction": "Écoutez le message de la locataire, puis répondez à la question sans consulter de transcription.",
+      "audio_text": "Bonjour, j’ai reçu un avis concernant le renouvellement de mon logement. Je suis locataire depuis trois ans et je souhaite comprendre le délai de préavis. Il faut que je vérifie les règles avant de décider si je demande conseil sur un recours.",
+      "media_mode": "audio_only",
+      "audio_enabled": true,
+      "show_transcript_before_answer": false
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "Quel document présente les conditions de location d’un logement ?",
+      "options": [
+        "Le bail",
+        "Le préavis",
+        "Le recours"
+      ],
+      "answer": "Le bail",
+      "explanation": "Le bail est le contrat qui précise les conditions de location.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "q2",
+      "question": "Selon l’avis entendu, qu’est-ce qui pourrait augmenter à partir de juillet ?",
+      "options": [
+        "Le loyer",
+        "La durée du préavis",
+        "Le nombre de logements"
+      ],
+      "answer": "Le loyer",
+      "explanation": "L’avis annonce une possible hausse du loyer à partir du mois de juillet.",
+      "audio_ref": "audio_1",
+      "media_mode": "audio_only",
+      "audio_enabled": true,
+      "show_transcript_before_answer": false
+    },
+    {
+      "id": "q3",
+      "question": "Que signifie « préavis » dans une démarche de location ?",
+      "options": [
+        "Un message transmis à l’avance",
+        "Un contrat de location",
+        "Une augmentation du loyer"
+      ],
+      "answer": "Un message transmis à l’avance",
+      "explanation": "Le préavis annonce une décision ou un changement avant qu’il ait lieu.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "q4",
+      "question": "Dans le message entendu, qui souhaite comprendre le délai de préavis ?",
+      "options": [
+        "La locataire",
+        "La propriétaire",
+        "La conseillère"
+      ],
+      "answer": "La locataire",
+      "explanation": "La personne qui parle dit qu’elle est locataire depuis trois ans.",
+      "audio_ref": "audio_2",
+      "media_mode": "audio_only",
+      "audio_enabled": true,
+      "show_transcript_before_answer": false
+    },
+    {
+      "id": "q5",
+      "question": "Complétez la phrase : « Il faut que le locataire _____ les conditions avant d’entreprendre un recours. »",
+      "options": [
+        "vérifie",
+        "vérifiera",
+        "vérifiait"
+      ],
+      "answer": "vérifie",
+      "explanation": "Après « il faut que », on emploie le subjonctif présent : « que le locataire vérifie ». Un recours est une démarche pour faire respecter un droit ou contester une décision.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    }
+  ],
+  "writing_task": {
+    "instruction": "Rédigez de trois à quatre phrases au sujet d’un désaccord concernant un logement. Employez au moins deux mots de la liste et une forme du subjonctif présent du verbe vérifier.",
+    "media_mode": "text_only",
+    "audio_enabled": false
+  }
+}
