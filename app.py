@@ -8,6 +8,7 @@ import secrets
 import sqlite3
 from datetime import datetime
 from io import BytesIO
+from pathlib import Path
 
 import pytz
 import streamlit as st
@@ -172,6 +173,8 @@ def ensure_database_ready():
             current_stage TEXT DEFAULT 'b1',
             b1_lesson INTEGER DEFAULT 1,
             b2_lesson INTEGER DEFAULT 1,
+            b1_exam_passed INTEGER DEFAULT 0,
+            b2_purchased INTEGER DEFAULT 0,
             syrup_liters REAL DEFAULT 2.50,
             leaves_count INTEGER DEFAULT 5,
             last_leaf_date TEXT,
@@ -188,6 +191,10 @@ def ensure_database_ready():
     }
     if "recovery_code_hash" not in user_columns:
         cur.execute("ALTER TABLE users ADD COLUMN recovery_code_hash TEXT")
+    if "b1_exam_passed" not in user_columns:
+        cur.execute("ALTER TABLE users ADD COLUMN b1_exam_passed INTEGER DEFAULT 0")
+    if "b2_purchased" not in user_columns:
+        cur.execute("ALTER TABLE users ADD COLUMN b2_purchased INTEGER DEFAULT 0")
     cur.execute(
         """
         CREATE TABLE IF NOT EXISTS user_seen_questions (
@@ -286,6 +293,21 @@ def load_user_by_id(user_id: int):
     return dict(row) if row else None
 
 
+def can_access_b2(user: dict) -> bool:
+    return user.get("b1_exam_passed") == 1 and user.get("b2_purchased") == 1
+
+
+def b2_access_message(user: dict) -> str:
+    missing = []
+    if user.get("b1_exam_passed") != 1:
+        missing.append("réussir l’examen final B1")
+    if user.get("b2_purchased") != 1:
+        missing.append("acheter l’accès B2")
+    if not missing:
+        return "L’accès B2 est autorisé."
+    return f"L’accès B2 est verrouillé. Il faut {' et '.join(missing)}."
+
+
 def register_user(
     username: str,
     password: str,
@@ -301,6 +323,10 @@ def register_user(
         return False, (
             "Accès refusé : un test de classement valide "
             f"(≥ {PLACEMENT_PASS_THRESHOLD_PERCENT:g} %) est requis pour créer un compte."
+        )
+    if current_stage == "b2":
+        return False, b2_access_message(
+            {"b1_exam_passed": 0, "b2_purchased": 0}
         )
     conn = get_db_connection()
     try:
@@ -397,7 +423,8 @@ def save_user_progress(user_data: dict):
     conn.execute(
         """
         UPDATE users
-        SET current_stage = ?, b1_lesson = ?, b2_lesson = ?, syrup_liters = ?,
+        SET current_stage = ?, b1_lesson = ?, b2_lesson = ?,
+            b1_exam_passed = ?, b2_purchased = ?, syrup_liters = ?,
             leaves_count = ?, last_leaf_date = ?, shield_active = ?,
             streak_days = ?, total_correct = ?, total_answered = ?
         WHERE id = ?
@@ -406,6 +433,8 @@ def save_user_progress(user_data: dict):
             user_data["current_stage"],
             user_data["b1_lesson"],
             user_data["b2_lesson"],
+            int(user_data["b1_exam_passed"]),
+            int(user_data["b2_purchased"]),
             round(float(user_data["syrup_liters"]), 2),
             int(user_data["leaves_count"]),
             user_data["last_leaf_date"],
@@ -526,6 +555,100 @@ def render_audio_player(text: str, question_key: str):
         st.audio(audio, format="audio/mpeg")
     else:
         st.caption(f"🔊 Audio indisponible pour cette question ({question_key}).")
+
+
+def load_b1_lessons() -> list[dict]:
+    lessons_directory = Path(__file__).parent / "lessons"
+    lessons = []
+    required_keys = {
+        "id",
+        "level",
+        "title",
+        "vocabulary",
+        "grammar",
+        "listening",
+        "quiz",
+        "writing_task",
+    }
+
+    for lesson_path in sorted(lessons_directory.glob("*.json")):
+        try:
+            lesson = json.loads(lesson_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            logging.exception("Impossible de lire la leçon %s", lesson_path)
+            raise
+        if not isinstance(lesson, dict) or lesson.get("level") != "B1":
+            continue
+        if not required_keys.issubset(lesson):
+            raise ValueError(f"Structure incomplète dans la leçon {lesson_path.name}.")
+        for section in ("vocabulary", "grammar", "listening", "quiz"):
+            if not isinstance(lesson[section], list):
+                raise ValueError(
+                    f"La section {section} de {lesson_path.name} doit être une liste."
+                )
+        if not isinstance(lesson["writing_task"], dict):
+            raise ValueError(
+                f"La tâche écrite de {lesson_path.name} doit être un objet."
+            )
+        if any(not isinstance(item, dict) for item in lesson["listening"]):
+            raise ValueError(
+                f"Contenu invalide dans la section listening de {lesson_path.name}."
+            )
+
+        listening_by_id = {item.get("id"): item for item in lesson["listening"]}
+        sections = (
+            ("vocabulary", lesson["vocabulary"]),
+            ("grammar", lesson["grammar"]),
+            ("listening", lesson["listening"]),
+            ("quiz", lesson["quiz"]),
+            ("writing_task", [lesson["writing_task"]]),
+        )
+        for section_name, section_items in sections:
+            for item in section_items:
+                if not isinstance(item, dict):
+                    raise ValueError(
+                        f"Contenu invalide dans {section_name} de {lesson_path.name}."
+                    )
+                mode = item.get("media_mode")
+                if mode == "text_only":
+                    if item.get("audio_enabled") is not False:
+                        raise ValueError(
+                            f"Le contenu textuel de {lesson_path.name} ne peut pas activer l’audio."
+                        )
+                    if section_name == "quiz" and "audio_ref" in item:
+                        raise ValueError(
+                            f"La question {item.get('id')} de {lesson_path.name} ne peut pas référencer un audio."
+                        )
+                elif mode == "audio_only":
+                    if (
+                        item.get("audio_enabled") is not True
+                        or item.get("show_transcript_before_answer") is not False
+                    ):
+                        raise ValueError(
+                            f"Les réglages audio de {lesson_path.name} ne respectent pas la confidentialité de la transcription."
+                        )
+                    if section_name == "listening" and not item.get("audio_text"):
+                        raise ValueError(
+                            f"Le bloc audio {item.get('id')} de {lesson_path.name} est vide."
+                        )
+                    if section_name == "quiz":
+                        audio_item = listening_by_id.get(item.get("audio_ref"))
+                        if (
+                            not audio_item
+                            or audio_item.get("media_mode") != "audio_only"
+                            or audio_item.get("audio_enabled") is not True
+                            or not audio_item.get("audio_text")
+                        ):
+                            raise ValueError(
+                                f"La question {item.get('id')} de {lesson_path.name} référence un audio introuvable."
+                            )
+                else:
+                    raise ValueError(
+                        f"Mode média non reconnu dans la leçon {lesson_path.name}."
+                    )
+        lessons.append(lesson)
+
+    return lessons
 
 
 # =====================================================================
@@ -836,13 +959,16 @@ def render_guest_placement_test():
                 f"Accès bloqué (< {PLACEMENT_PASS_THRESHOLD_PERCENT:g} %)."
             )
             return
-        current_stage = "b2" if pct >= 90.0 else "b1"
+        current_stage = "b1"
         st.session_state["guest_placement_blocked"] = False
         st.session_state["current_stage"] = current_stage
         st.session_state["recommended_stage"] = current_stage
+        st.session_state["placement_stage_selection"] = current_stage
         st.session_state["guest_placement_done"] = True
         st.session_state["guest_placement_active"] = False
-        st.success(f"🎉 Score : {score}/{total_q} ({pct:.1f}%) — Parcours {current_stage.upper()} débloqué !")
+        st.success(
+            f"🎉 Score : {score}/{total_q} ({pct:.1f}%) — Parcours B1 débloqué."
+        )
         if st.button("Aller à la création de compte ➡️", use_container_width=True):
             st.rerun()
         return
@@ -925,7 +1051,25 @@ def render_auth_screen():
             st.session_state["guest_placement_active"] = True
             st.rerun()
     elif st.session_state.get("guest_placement_done"):
-        st.info(f"🎯 Parcours débloqué : **{st.session_state.get('current_stage', 'b1').upper()}**")
+        if st.session_state.get("placement_stage_selection") != "b1":
+            st.session_state["placement_stage_selection"] = "b1"
+        st.radio(
+            "Mode disponible",
+            options=("b1",),
+            format_func=lambda _stage: "B1 — Leçons guidées",
+            key="placement_stage_selection",
+            horizontal=True,
+        )
+        st.button(
+            "B2 — Examen complet 🔒",
+            disabled=True,
+            use_container_width=True,
+        )
+        st.warning(
+            b2_access_message(
+                {"b1_exam_passed": 0, "b2_purchased": 0}
+            )
+        )
     else:
         if st.button("🎯 Passer le test de classement gratuit (40 questions)", use_container_width=True):
             st.session_state["guest_placement_active"] = True
@@ -967,7 +1111,7 @@ def render_auth_screen():
                 f"(≥ {PLACEMENT_PASS_THRESHOLD_PERCENT:g} %) pour créer un compte."
             )
         else:
-            stage_to_assign = st.session_state.get("current_stage", "b1")
+            stage_to_assign = "b1"
             with st.form("register_form"):
                 u_reg = st.text_input("Nom d'utilisateur")
                 p_reg = st.text_input("Mot de passe", type="password")
@@ -990,8 +1134,180 @@ def render_auth_screen():
 # =====================================================================
 # 7. INTERFACE PRINCIPALE D'ENTRAÎNEMENT
 # =====================================================================
+def reset_guided_lesson_state():
+    for key in (
+        "guided_lesson_id",
+        "guided_question_index",
+        "guided_score",
+        "guided_answered",
+        "guided_selected_option",
+        "guided_result_recorded",
+        "guided_result_passed",
+    ):
+        st.session_state.pop(key, None)
+
+
+def render_guided_lesson(user: dict):
+    try:
+        lessons = load_b1_lessons()
+    except (OSError, ValueError, json.JSONDecodeError) as error:
+        st.error(f"Impossible de charger les leçons B1 : {error}")
+        return
+
+    if not lessons:
+        st.error("Aucune leçon B1 n’a été trouvée dans le dossier lessons.")
+        return
+
+    lesson_index = max(0, int(user.get("b1_lesson", 1)) - 1)
+    if lesson_index >= len(lessons):
+        if user.get("b1_exam_passed") == 1:
+            st.success("Vous avez terminé le parcours B1 et réussi l’examen final.")
+        else:
+            st.success("Vous avez terminé toutes les leçons B1 disponibles.")
+            st.info("Réussissez l’examen final B1 pour valider votre parcours.")
+            if st.button("Passer l’examen final B1 ➡️", use_container_width=True):
+                st.session_state["b1_exam_active"] = True
+                st.session_state["b1_exam_result_recorded"] = False
+                start_new_session(user)
+                st.rerun()
+        return
+
+    lesson = lessons[lesson_index]
+    if st.session_state.get("guided_lesson_id") != lesson["id"]:
+        reset_guided_lesson_state()
+        st.session_state["guided_lesson_id"] = lesson["id"]
+        st.session_state["guided_question_index"] = 0
+        st.session_state["guided_score"] = 0
+        st.session_state["guided_answered"] = False
+        st.session_state["guided_selected_option"] = None
+        st.session_state["guided_result_recorded"] = False
+
+    st.title(lesson["title"])
+    st.caption(f"Leçon B1 {lesson_index + 1} sur {len(lessons)}")
+
+    st.subheader("Vocabulaire")
+    for item in lesson["vocabulary"]:
+        st.markdown(f"**{item['word']}** — {item['definition']}")
+        st.caption(item["example"])
+
+    st.subheader("Grammaire")
+    for item in lesson["grammar"]:
+        st.markdown(f"**{item['title']}**")
+        st.write(item["explanation"])
+        st.write(item["example"])
+
+    st.subheader("Compréhension orale")
+    listening_by_id = {item["id"]: item for item in lesson["listening"]}
+    for item in lesson["listening"]:
+        st.write(item["instruction"])
+        if item["media_mode"] == "audio_only":
+            render_audio_player(item["audio_text"], f"{lesson['id']}_{item['id']}")
+        elif item.get("audio_text"):
+            st.write(item["audio_text"])
+
+    st.subheader("Tâche écrite")
+    st.write(lesson["writing_task"]["instruction"])
+    st.text_area(
+        "Votre texte",
+        key=f"guided_writing_{lesson['id']}",
+        height=120,
+    )
+
+    quiz = lesson["quiz"]
+    question_index = st.session_state["guided_question_index"]
+    if question_index < len(quiz):
+        question = quiz[question_index]
+        st.subheader("Quiz")
+        st.progress(
+            (question_index + 1) / len(quiz),
+            text=f"Question {question_index + 1} sur {len(quiz)}",
+        )
+        st.markdown(
+            f"<div class='question-card'>{question['question']}</div>",
+            unsafe_allow_html=True,
+        )
+        if question["media_mode"] == "audio_only":
+            audio_item = listening_by_id[question["audio_ref"]]
+            render_audio_player(
+                audio_item["audio_text"],
+                f"{lesson['id']}_{question['id']}",
+            )
+
+        if not st.session_state["guided_answered"]:
+            for option_index, option in enumerate(question["options"]):
+                if st.button(
+                    option,
+                    key=f"guided_{lesson['id']}_{question_index}_{option_index}",
+                    use_container_width=True,
+                ):
+                    is_correct = option == question["answer"]
+                    st.session_state["guided_answered"] = True
+                    st.session_state["guided_selected_option"] = option
+                    if is_correct:
+                        st.session_state["guided_score"] += 1
+                        user["total_correct"] += 1
+                        user["syrup_liters"] = round(
+                            min(5.0, user["syrup_liters"] + 0.05), 2
+                        )
+                    user["total_answered"] += 1
+                    update_grammar_mastery(
+                        user["id"],
+                        f"LECON_B1_{lesson['id']}",
+                        is_correct,
+                    )
+                    save_user_progress(user)
+                    st.rerun()
+        else:
+            selected = st.session_state["guided_selected_option"]
+            if selected == question["answer"]:
+                st.success(f"Bonne réponse : **{question['answer']}**")
+            else:
+                st.error(f"Réponse attendue : **{question['answer']}**")
+            st.write(question["explanation"])
+            if st.button("Question suivante ➡️", use_container_width=True):
+                st.session_state["guided_question_index"] += 1
+                st.session_state["guided_answered"] = False
+                st.session_state["guided_selected_option"] = None
+                st.rerun()
+        return
+
+    if not st.session_state["guided_result_recorded"]:
+        score = st.session_state["guided_score"]
+        percentage = score / len(quiz) * 100 if quiz else 0
+        pass_threshold = 75.0 if user["shield_active"] else 80.0
+        passed = percentage >= pass_threshold
+        if passed:
+            user["syrup_liters"] = round(
+                min(5.0, user["syrup_liters"] + 0.35), 2
+            )
+        else:
+            user["leaves_count"] = max(0, user["leaves_count"] - 1)
+            user["shield_active"] = 0
+        save_user_progress(user)
+        st.session_state["guided_result_recorded"] = True
+        st.session_state["guided_result_passed"] = passed
+
+    percentage = st.session_state["guided_score"] / len(quiz) * 100 if quiz else 0
+    if st.session_state["guided_result_passed"]:
+        st.success(f"Leçon réussie ({percentage:.1f} %). +0,35 L de sirop d’érable !")
+        if st.button("Continuer le parcours ➡️", use_container_width=True):
+            user["b1_lesson"] = min(100, user["b1_lesson"] + 1)
+            save_user_progress(user)
+            reset_guided_lesson_state()
+            st.rerun()
+    else:
+        st.error(f"Seuil non atteint ({percentage:.1f} %). -1 feuille 🍂.")
+        if st.button("Recommencer la leçon", use_container_width=True):
+            reset_guided_lesson_state()
+            st.rerun()
+
+
 def start_new_session(user: dict):
-    stage = user["current_stage"]
+    stage = (
+        "b1_b2_exam"
+        if st.session_state.get("b1_exam_active")
+        else user["current_stage"]
+    )
     if stage == "b1":
         q_list = fetch_session_questions(user["id"], "B1", count=20)
     elif stage == "b1_b2_exam":
@@ -1021,6 +1337,13 @@ def render_main_app():
 
     user = refresh_daily_leaves(user)
     st.session_state["user_data"] = user
+    has_b2_access = can_access_b2(user)
+    if not has_b2_access and user["current_stage"] != "b1":
+        user["current_stage"] = "b1"
+        save_user_progress(user)
+        st.session_state["quiz_questions"] = []
+        st.session_state["b1_exam_active"] = False
+        reset_guided_lesson_state()
 
     with st.sidebar:
         st.markdown(f"### 👤 {user['username']}")
@@ -1031,6 +1354,28 @@ def render_main_app():
             unsafe_allow_html=True,
         )
         st.markdown(render_syrup_bottle_svg(float(user["syrup_liters"])), unsafe_allow_html=True)
+        available_stages = ("b1", "b2") if has_b2_access else ("b1",)
+        if st.session_state.get("training_mode_selection") not in available_stages:
+            st.session_state["training_mode_selection"] = (
+                user["current_stage"]
+                if user["current_stage"] in available_stages
+                else "b1"
+            )
+        selected_stage = st.radio(
+            "Mode ou niveau",
+            options=available_stages,
+            format_func=lambda stage: (
+                "B1 — Leçons guidées" if stage == "b1" else "B2 — Examen complet"
+            ),
+            key="training_mode_selection",
+        )
+        if not has_b2_access:
+            st.button(
+                "B2 — Examen complet 🔒",
+                disabled=True,
+                use_container_width=True,
+            )
+            st.warning(b2_access_message(user))
         with st.expander("Code de récupération"):
             st.caption("Créez ou remplacez le code utilisé pour réinitialiser votre mot de passe.")
             with st.form("recovery_code_form"):
@@ -1046,8 +1391,22 @@ def render_main_app():
                 del st.session_state[k]
             st.rerun()
 
+    if selected_stage != user["current_stage"]:
+        user["current_stage"] = selected_stage
+        save_user_progress(user)
+        st.session_state["quiz_questions"] = []
+        reset_guided_lesson_state()
+        st.rerun()
+        return
+
     if leaves <= 0 and not user["shield_active"]:
         st.warning("Vous avez utilisé vos 5 feuilles quotidiennes. Revenez demain à minuit (heure du Québec).")
+        return
+
+    if user["current_stage"] == "b1" and not st.session_state.get(
+        "b1_exam_active"
+    ):
+        render_guided_lesson(user)
         return
 
     if "quiz_questions" not in st.session_state or not st.session_state["quiz_questions"]:
@@ -1066,6 +1425,37 @@ def render_main_app():
         score = st.session_state.get("quiz_score", 0)
         pct = (score / total_q) * 100 if total_q else 0
         pass_threshold = 75.0 if user["shield_active"] else 80.0
+        is_b1_exam = (
+            user["current_stage"] == "b1"
+            and st.session_state.get("b1_exam_active")
+        )
+        if is_b1_exam:
+            if not st.session_state.get("b1_exam_result_recorded"):
+                passed = pct >= pass_threshold
+                if passed:
+                    user["b1_exam_passed"] = 1
+                    user["syrup_liters"] = round(
+                        min(5.0, user["syrup_liters"] + 0.35), 2
+                    )
+                else:
+                    user["leaves_count"] = max(0, user["leaves_count"] - 1)
+                    user["shield_active"] = 0
+                save_user_progress(user)
+                st.session_state["b1_exam_result_passed"] = passed
+                st.session_state["b1_exam_result_recorded"] = True
+
+            if st.session_state["b1_exam_result_passed"]:
+                st.success(
+                    f"✅ Examen B1 réussi ({pct:.1f} %). +0,35 L de sirop d’érable !"
+                )
+            else:
+                st.error(f"❌ Seuil non atteint ({pct:.1f} %). -1 feuille 🍂.")
+            if st.button("Retour au parcours B1", use_container_width=True):
+                st.session_state["b1_exam_active"] = False
+                st.session_state["quiz_questions"] = []
+                st.rerun()
+            return
+
         if pct >= pass_threshold:
             st.success(f"✅ Session validée ({pct:.1f} %). +0.35 L de sirop d'érable !")
             user["syrup_liters"] = round(min(5.0, user["syrup_liters"] + 0.35), 2)
