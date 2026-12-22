@@ -6,7 +6,7 @@
     "nav_final": "3. Examen final B2",
     "welcome_placement": "Test de classement (Sans limite de temps)",
     "submit_btn": "Soumettre mes réponses",
-    "fail_msg": "Score : {score}%. Vous n'avez pas atteint le seuil minimal de 60%. L'accès aux cours est bloqué.",
+    "fail_msg": "Score : {score}%. Vous n'avez pas atteint le seuil minimal de 70%. L'accès aux cours est bloqué.",
     "b1_msg": "Score : {score}%. Félicitations ! Vous commencez au niveau B1.",
     "b2_msg": "Score : {score}%. Excellent ! Le niveau B1 est validé. Vous accédez directement au niveau B2.",
     "locked_msg": "Ce module est verrouillé. Veuillez réussir l'étape précédente.",

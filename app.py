@@ -30,6 +30,8 @@ try:
 except Exception:
     QUESTION_ENGINE_AVAILABLE = False
 
+PLACEMENT_PASS_THRESHOLD_PERCENT = 70.0
+
 # =====================================================================
 # 1. CONFIGURATION & STYLE CLASSIQUE SERIF (TEFAQ / TCF QUÉBEC)
 # =====================================================================
@@ -296,7 +298,10 @@ def register_user(
     if not _validate_recovery_code(recovery_code):
         return False, "Le code de récupération doit contenir au moins 8 caractères."
     if current_stage not in ("b1", "b2"):
-        return False, "Accès refusé : un test de classement valide (≥ 60 %) est requis pour créer un compte."
+        return False, (
+            "Accès refusé : un test de classement valide "
+            f"(≥ {PLACEMENT_PASS_THRESHOLD_PERCENT:g} %) est requis pour créer un compte."
+        )
     conn = get_db_connection()
     try:
         today_qc = get_quebec_today_str()
@@ -822,11 +827,14 @@ def render_guest_placement_test():
         total_q = len(q_list)
         score = st.session_state["guest_score"]
         pct = (score / total_q) * 100 if total_q else 0
-        if pct < 60.0:
+        if pct < PLACEMENT_PASS_THRESHOLD_PERCENT:
             st.session_state["guest_placement_blocked"] = True
             st.session_state["guest_placement_done"] = False
             st.session_state["guest_placement_active"] = False
-            st.error(f"⛔ Score : {score}/{total_q} ({pct:.1f}%). Accès bloqué (< 60 %).")
+            st.error(
+                f"⛔ Score : {score}/{total_q} ({pct:.1f}%). "
+                f"Accès bloqué (< {PLACEMENT_PASS_THRESHOLD_PERCENT:g} %)."
+            )
             return
         current_stage = "b2" if pct >= 90.0 else "b1"
         st.session_state["guest_placement_blocked"] = False
@@ -901,11 +909,16 @@ def render_auth_screen():
     st.info(
         "Bonjour ! Ici, vous passerez un test initial simple afin de vérifier que cette application vous aide à apprendre et à progresser efficacement. En cas de réussite au premier examen de 40 questions — avec un minimum de 70 % de bonnes réponses — vous débloquerez un parcours de 40 leçons au niveau B1, puis de 40 leçons au niveau B2. À la fin du niveau B1, vous devrez repasser un examen pour passer au niveau B2. Les examens réussis ici et les thèmes travaillés visent à vous préparer au mieux à l’examen officiel — notamment l’attestation de résultats du TCF Canada (France Éducation international) ou du TEF Canada, selon votre objectif."
     )
-    st.info("Il faut obtenir au moins **60 %** au test de 40 questions pour commencer les leçons B1.")
+    st.info(
+        f"Il faut obtenir au moins **{PLACEMENT_PASS_THRESHOLD_PERCENT:g} %** "
+        "au test de 40 questions pour commencer les leçons B1."
+    )
     st.divider()
 
     if st.session_state.get("guest_placement_blocked"):
-        st.error("⛔ Accès bloqué : score < 60 % au test A2/B1.")
+        st.error(
+            f"⛔ Accès bloqué : score < {PLACEMENT_PASS_THRESHOLD_PERCENT:g} % au test A2/B1."
+        )
         if st.button("🔄 Repasser le test de classement (40 questions)", use_container_width=True):
             st.session_state["guest_questions"] = []
             st.session_state["guest_placement_blocked"] = False
@@ -949,7 +962,10 @@ def render_auth_screen():
                         st.error(msg)
     with tab_reg:
         if not st.session_state.get("guest_placement_done"):
-            st.warning("Réussissez d'abord le test de classement (≥ 60 %) pour créer un compte.")
+            st.warning(
+                f"Réussissez d'abord le test de classement "
+                f"(≥ {PLACEMENT_PASS_THRESHOLD_PERCENT:g} %) pour créer un compte."
+            )
         else:
             stage_to_assign = st.session_state.get("current_stage", "b1")
             with st.form("register_form"):
