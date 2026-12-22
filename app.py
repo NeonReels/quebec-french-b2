@@ -20,17 +20,6 @@ except ImportError:
     GTTS_AVAILABLE = False
 
 try:
-    from assets.fred_card import FRED_GREETING_FR, render_fred_card
-
-    FRED_CARD_AVAILABLE = True
-except Exception:
-    FRED_CARD_AVAILABLE = False
-    FRED_GREETING_FR = (
-        "Bonjour ! Moi, c’est Fred la marmotte, un vrai Québécois de souche. "
-        "Je vais t’aider à réussir tes examens de français B2 dans la bonne humeur et simplement !"
-    )
-
-try:
     from assets.question_engine import (
         build_session_quiz,
         generate_parametric_questions,
@@ -471,7 +460,6 @@ for key, default_val in [
     ("guest_placement_blocked", False),
     ("current_stage", "b1"),
     ("recommended_stage", "b1"),
-    ("fred_mood", "welcome"),
     ("engine_seen_ids", []),
     ("engine_weak_topics", []),
 ]:
@@ -533,155 +521,6 @@ def render_audio_player(text: str, question_key: str):
         st.audio(audio, format="audio/mpeg")
     else:
         st.caption(f"🔊 Audio indisponible pour cette question ({question_key}).")
-
-
-# =====================================================================
-# 4. FRED LA MARMOTTE — WEBP/GIF + PARCHEMIN + AUDIO FR-CA
-# =====================================================================
-FRED_PHRASES = {
-    "welcome": FRED_GREETING_FR,
-    "placement": (
-        f"{FRED_GREETING_FR} Pour commencer les leçons de niveau B1, il faut obtenir au moins "
-        "60 % au test de classement de 40 questions."
-    ),
-    "correct": "Ben voyons donc, t’es ben bon ! Continue comme ça, tu vas tout casser au TEFAQ !",
-    "wrong": "Lâche pas la patate ! Même au cœur de l’hiver gaspésien, on apprend de ses erreurs.",
-    "hint": "Psst ! Regarde ben l’indice : le sens de la phrase va t’éclairer tout de suite !",
-    "shield": "Bouclier activé ! Ton 75 % est garanti, même si la question est corsée comme un hiver à Québec.",
-    "exam": "C’est le grand jour ! Respire un bon coup d’air frais du Saint-Laurent et montre ce que tu vaux !",
-    "lesson_progress": (
-        "Avant ta première leçon, voici comment progresser : tu as cinq feuilles par jour. "
-        "Chaque bonne réponse ajoute 0,05 litre de sirop. Une session réussie ajoute 0,35 litre "
-        "si tu obtiens au moins 80 % (ou 75 % avec le bouclier). Si tu rates la session, tu perds "
-        "une feuille; tes feuilles reviennent chaque jour."
-    ),
-}
-
-FRED_STUDY_VOCAB = [
-    "un dépanneur — commerce de proximité. « Je passerai au dépanneur après le travail. »",
-    "achalandé — très fréquenté. « Le métro est achalandé à l’heure de pointe. »",
-    "un enjeu — question importante. « L’accès au logement est un enjeu majeur. »",
-    "un échéancier — calendrier des étapes. « L’échéancier prévoit une consultation en juin. »",
-    "faire valoir — présenter ou défendre. « Elle a fait valoir son expérience devant le comité. »",
-]
-
-FRED_STUDY_GRAMMAR = [
-    "Bien que + subjonctif : « Bien que les coûts augmentent, le projet demeure nécessaire. »",
-    "Si + imparfait → conditionnel présent : « Si la ville investissait, le service serait plus accessible. »",
-]
-
-FRED_LESSON_STUDY_SETS = [
-    {"vocab": FRED_STUDY_VOCAB, "grammar": FRED_STUDY_GRAMMAR},
-    {
-        "vocab": [
-            "une pénurie — un manque important. « La région connaît une pénurie de logements. »",
-            "abordable — dont le prix reste accessible. « La ville cherche des logements abordables. »",
-            "une démarche — une série d’étapes à suivre. « La demande exige une démarche en ligne. »",
-            "un service de garde — un service qui accueille les enfants. « Le service de garde ouvre à sept heures. »",
-            "mettre en œuvre — réaliser un plan ou une mesure. « Le conseil mettra le programme en œuvre. »",
-        ],
-        "grammar": [
-            "Avant que + subjonctif : « Avant que le service ouvre, les employés vérifient les locaux. »",
-            "Si + plus-que-parfait → conditionnel passé : « Si la ville avait agi, elle aurait évité le retard. »",
-        ],
-    },
-    {
-        "vocab": [
-            "la main-d’œuvre — l’ensemble des personnes qui travaillent. « La main-d’œuvre manque dans la région. »",
-            "une cotisation — une somme versée régulièrement. « La cotisation annuelle doit être payée en juin. »",
-            "un renouvellement — le fait de prolonger une entente ou un document. « Le renouvellement du permis est automatique. »",
-            "se conformer à — respecter une règle. « Les entreprises doivent se conformer au règlement. »",
-            "une échéance — la date limite d’une démarche. « L’échéance approche à grands pas. »",
-        ],
-        "grammar": [
-            "Après que + indicatif : « Après que le comité a voté, la mesure est entrée en vigueur. »",
-            "Le gérondif exprime la simultanéité : « En étudiant le dossier, elle a repéré une erreur. »",
-        ],
-    },
-    {
-        "vocab": [
-            "un approvisionnement — l’action de fournir ce qui est nécessaire. « L’approvisionnement en eau est assuré. »",
-            "une retombée — une conséquence, souvent positive. « Le projet aura des retombées locales. »",
-            "un recours — une démarche pour contester une décision. « Le citoyen peut déposer un recours. »",
-            "une subvention — une aide financière. « L’organisme a reçu une subvention municipale. »",
-            "susciter — provoquer une réaction ou un intérêt. « La proposition suscite un débat. »",
-        ],
-        "grammar": [
-            "Pour que + subjonctif : « Le service adapte ses horaires pour que chacun puisse participer. »",
-            "Dont remplace un complément introduit par de : « Voici le projet dont nous parlons. »",
-        ],
-    },
-    {
-        "vocab": [
-            "un dédommagement — une somme versée pour compenser un préjudice. « Le client réclame un dédommagement. »",
-            "une fluctuation — une variation qui n’est pas constante. « Le prix connaît des fluctuations. »",
-            "un désaccord — une opposition d’opinions. « Les deux groupes ont exprimé leur désaccord. »",
-            "une mesure transitoire — une solution temporaire. « Une mesure transitoire sera appliquée. »",
-            "s’avérer — se révéler après vérification. « Cette solution s’est avérée efficace. »",
-        ],
-        "grammar": [
-            "Le discours indirect au passé transpose le futur en conditionnel : « Il a dit qu’il reviendrait. »",
-            "Le plus-que-parfait marque une action antérieure à un autre fait passé : « Elle avait déjà répondu. »",
-        ],
-    },
-]
-
-
-def render_fred_ui(
-    mood: str = "welcome",
-    auto_play: bool = False,
-    vocab_5: list[str] | None = None,
-    grammar_2: list[str] | None = None,
-    speech_text: str | None = None,
-):
-    phrase = FRED_PHRASES.get(mood, FRED_GREETING_FR)
-    media_path = "assets/freddy.webp" if os.path.exists("assets/freddy.webp") else "assets/freddy.gif"
-    if FRED_CARD_AVAILABLE:
-        render_fred_card(
-            title="📜 Fred la marmotte",
-            body_fr=phrase,
-            vocab_5=vocab_5,
-            grammar_2=grammar_2,
-            speech_text=speech_text,
-            video_path=media_path,
-            auto_play=auto_play,
-            show_video=True,
-        )
-    else:
-        st.markdown(
-            f"<div class='explanation-box'><strong>📜 Fred la marmotte :</strong> « {phrase} »</div>",
-            unsafe_allow_html=True,
-        )
-        if vocab_5:
-            st.markdown("**5 nouveaux mots :**")
-            for item in vocab_5[:5]:
-                st.markdown(f"- {item}")
-        if grammar_2:
-            st.markdown("**Règles de grammaire :**")
-            for rule in grammar_2[:2]:
-                st.markdown(f"- {rule}")
-
-
-def fred_lesson_presentation(lesson_number: int, completed: bool = False):
-    if lesson_number == 1 and not completed:
-        return "lesson_progress", None, None, None
-    if lesson_number < 2:
-        return None, None, None, None
-    if lesson_number % 2 == 0 and not completed:
-        set_index = ((lesson_number // 2) - 1) % len(FRED_LESSON_STUDY_SETS)
-        study_set = FRED_LESSON_STUDY_SETS[set_index]
-        speech = (
-            f"Leçon {lesson_number}. Voici cinq nouveaux mots et deux règles de grammaire. "
-            + " ".join(study_set["vocab"] + study_set["grammar"])
-        )
-        return "welcome", study_set["vocab"], study_set["grammar"], speech
-    if lesson_number >= 3 and lesson_number % 2 == 1:
-        set_index = ((lesson_number - 3) // 2) % len(FRED_LESSON_STUDY_SETS)
-        grammar = FRED_LESSON_STUDY_SETS[set_index]["grammar"]
-        when = "Après" if completed else "Avant"
-        speech = f"{when} la leçon {lesson_number}, reprenons les règles vues juste avant. " + " ".join(grammar)
-        return "welcome", None, grammar, speech
-    return None, None, None, None
 
 
 # =====================================================================
@@ -1059,7 +898,9 @@ def render_auth_screen():
         return
 
     st.markdown("<h1 style='text-align:center;'>🍁 TEFAQ / TCF Québec — Préparation B2</h1>", unsafe_allow_html=True)
-    render_fred_ui("placement", auto_play=True)
+    st.info(
+        "Bonjour ! Ici, vous passerez un test initial simple afin de vérifier que cette application vous aide à apprendre et à progresser efficacement. En cas de réussite au premier examen de 40 questions — avec un minimum de 70 % de bonnes réponses — vous débloquerez un parcours de 40 leçons au niveau B1, puis de 40 leçons au niveau B2. À la fin du niveau B1, vous devrez repasser un examen pour passer au niveau B2. Les examens réussis ici et les thèmes travaillés visent à vous préparer au mieux à l’examen officiel — notamment l’attestation de résultats du TCF Canada (France Éducation international) ou du TEF Canada, selon votre objectif."
+    )
     st.info("Il faut obtenir au moins **60 %** au test de 40 questions pour commencer les leçons B1.")
     st.divider()
 
@@ -1153,11 +994,6 @@ def start_new_session(user: dict):
     st.session_state["quiz_selected_opt"] = None
     st.session_state["hidden_options"] = []
     st.session_state["show_hint"] = False
-    is_learning_stage = stage in {"b1", "b2"}
-    lesson_key = "b1_lesson" if stage == "b1" else "b2_lesson"
-    st.session_state["quiz_lesson_number"] = user[lesson_key] if is_learning_stage else None
-    st.session_state["fred_lesson_intro_pending"] = is_learning_stage
-    st.session_state["fred_mood"] = "exam" if "exam" in stage else "welcome"
 
 
 def render_main_app():
@@ -1207,25 +1043,6 @@ def render_main_app():
         return
 
     idx = st.session_state.get("quiz_index", 0)
-    lesson_key = "b1_lesson" if user["current_stage"] == "b1" else "b2_lesson"
-    lesson_number = st.session_state.get("quiz_lesson_number") or user[lesson_key]
-    lesson_complete = idx >= len(q_list)
-    presentation = (None, None, None, None)
-    if user["current_stage"] in {"b1", "b2"}:
-        if st.session_state.get("fred_lesson_intro_pending") and not lesson_complete:
-            presentation = fred_lesson_presentation(lesson_number)
-            st.session_state["fred_lesson_intro_pending"] = False
-        elif lesson_complete:
-            presentation = fred_lesson_presentation(lesson_number, completed=True)
-
-    mood, vocab_5, grammar_2, speech_text = presentation
-    render_fred_ui(
-        mood or st.session_state.get("fred_mood", "welcome"),
-        auto_play=False,
-        vocab_5=vocab_5,
-        grammar_2=grammar_2,
-        speech_text=speech_text,
-    )
     st.divider()
 
     if idx >= len(q_list):
@@ -1276,11 +1093,8 @@ def render_main_app():
             is_correct = opt_text == curr_q["correct_option"]
             if is_correct:
                 st.session_state["quiz_score"] += 1
-                st.session_state["fred_mood"] = "correct"
                 user["total_correct"] += 1
                 user["syrup_liters"] = round(min(5.0, user["syrup_liters"] + 0.05), 2)
-            else:
-                st.session_state["fred_mood"] = "wrong"
             update_grammar_mastery(user["id"], curr_q.get("category") or "GENERAL", is_correct)
             mark_question_seen(user["id"], curr_q["id"])
             save_user_progress(user)
