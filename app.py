@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import hmac
 import json
@@ -21,6 +22,14 @@ try:
     GTTS_AVAILABLE = True
 except ImportError:
     GTTS_AVAILABLE = False
+
+try:
+    import edge_tts
+
+    EDGE_TTS_AVAILABLE = True
+except ImportError:
+    edge_tts = None
+    EDGE_TTS_AVAILABLE = False
 
 try:
     from assets.question_engine import (
@@ -601,6 +610,49 @@ def render_audio_player(text: str, question_key: str):
         st.caption(f"🔊 Audio indisponible pour cette question ({question_key}).")
 
 
+@st.cache_data(show_spinner=False, max_entries=100)
+def generate_french_dialogue_audio(turns: tuple[tuple[str, str], ...]) -> bytes:
+    if not EDGE_TTS_AVAILABLE or not turns:
+        return b""
+
+    voices = {
+        "masculin": "fr-CA-AntoineNeural",
+        "féminin": "fr-CA-SylvieNeural",
+    }
+
+    async def synthesize_dialogue() -> bytes:
+        audio_parts = []
+        for gender, text in turns:
+            voice = voices.get(gender)
+            if not voice:
+                raise ValueError(f"Genre de voix non reconnu : {gender}")
+            communicator = edge_tts.Communicate(text=text, voice=voice)
+            async for chunk in communicator.stream():
+                if chunk.get("type") == "audio":
+                    audio_parts.append(chunk["data"])
+        return b"".join(audio_parts)
+
+    try:
+        return asyncio.run(synthesize_dialogue())
+    except Exception:
+        logging.exception("French dialogue audio generation failed")
+        return b""
+
+
+def render_dialogue_audio_player(dialogue: list[dict], question_key: str):
+    turns = tuple((turn["gender"], turn["text"]) for turn in dialogue)
+    if not EDGE_TTS_AVAILABLE:
+        st.caption(
+            f"Audio à deux voix indisponible : la synthèse vocale n’est pas installée ({question_key})."
+        )
+        return
+    audio = generate_french_dialogue_audio(turns)
+    if audio:
+        st.audio(audio, format="audio/mpeg")
+    else:
+        st.caption(f"Audio à deux voix indisponible ({question_key}).")
+
+
 def load_b1_lessons() -> list[dict]:
     lessons_directory = Path(__file__).parent / "lessons"
     lessons = []
@@ -671,17 +723,42 @@ def load_b1_lessons() -> list[dict]:
                         raise ValueError(
                             f"Les réglages audio de {lesson_path.name} ne respectent pas la confidentialité de la transcription."
                         )
-                    if section_name == "listening" and not item.get("audio_text"):
-                        raise ValueError(
-                            f"Le bloc audio {item.get('id')} de {lesson_path.name} est vide."
-                        )
+                    if section_name == "listening":
+                        if "dialogue" in item:
+                            dialogue = item["dialogue"]
+                            if (
+                                not isinstance(dialogue, list)
+                                or len(dialogue) < 2
+                                or any(
+                                    not isinstance(turn, dict)
+                                    or turn.get("gender") not in {"masculin", "féminin"}
+                                    or not turn.get("text")
+                                    for turn in dialogue
+                                )
+                                or len({turn["gender"] for turn in dialogue}) < 2
+                                or any(
+                                    dialogue[index]["gender"]
+                                    == dialogue[index - 1]["gender"]
+                                    for index in range(1, len(dialogue))
+                                )
+                            ):
+                                raise ValueError(
+                                    f"Le dialogue de {lesson_path.name} doit contenir au moins deux voix de genres distincts."
+                                )
+                        elif not item.get("audio_text"):
+                            raise ValueError(
+                                f"Le bloc audio {item.get('id')} de {lesson_path.name} est vide."
+                            )
                     if section_name == "quiz":
                         audio_item = listening_by_id.get(item.get("audio_ref"))
                         if (
                             not audio_item
                             or audio_item.get("media_mode") != "audio_only"
                             or audio_item.get("audio_enabled") is not True
-                            or not audio_item.get("audio_text")
+                            or not (
+                                audio_item.get("audio_text")
+                                or audio_item.get("dialogue")
+                            )
                         ):
                             raise ValueError(
                                 f"La question {item.get('id')} de {lesson_path.name} référence un audio introuvable."
@@ -1413,11 +1490,19 @@ def render_guided_lesson(user: dict, lessons: list[dict] | None = None):
         st.write(item["example"])
 
     st.subheader("Compréhension orale")
-    listening_by_id = {item["id"]: item for item in lesson["listening"]}
     for item in lesson["listening"]:
         st.write(item["instruction"])
         if item["media_mode"] == "audio_only":
-            render_audio_player(item["audio_text"], f"{lesson['id']}_{item['id']}")
+            if "dialogue" in item:
+                render_dialogue_audio_player(
+                    item["dialogue"],
+                    f"{lesson['id']}_{item['id']}",
+                )
+            else:
+                render_audio_player(
+                    item["audio_text"],
+                    f"{lesson['id']}_{item['id']}",
+                )
         elif item.get("audio_text"):
             st.write(item["audio_text"])
 
@@ -1429,10 +1514,8 @@ def render_guided_lesson(user: dict, lessons: list[dict] | None = None):
         for question in quiz:
             st.markdown(f"**{question['question']}**")
             if question["media_mode"] == "audio_only":
-                audio_item = listening_by_id[question["audio_ref"]]
-                render_audio_player(
-                    audio_item["audio_text"],
-                    f"{lesson['id']}_{question['id']}_consultation",
+                st.caption(
+                    "L’enregistrement associé se trouve dans la section « Compréhension orale »."
                 )
             st.write("Choix : " + " · ".join(question["options"]))
             st.write(f"Réponse : {question['answer']}")
@@ -1452,10 +1535,8 @@ def render_guided_lesson(user: dict, lessons: list[dict] | None = None):
             unsafe_allow_html=True,
         )
         if question["media_mode"] == "audio_only":
-            audio_item = listening_by_id[question["audio_ref"]]
-            render_audio_player(
-                audio_item["audio_text"],
-                f"{lesson['id']}_{question['id']}",
+            st.caption(
+                "L’enregistrement associé se trouve dans la section « Compréhension orale »."
             )
 
         if not st.session_state["guided_answered"]:
