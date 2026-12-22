@@ -1,0 +1,151 @@
+{
+  "id": "b1_lesson_02",
+  "level": "B1",
+  "title": "L’intégration professionnelle et la recherche d’emploi",
+  "vocabulary": [
+    {
+      "id": "embauche",
+      "word": "embauche",
+      "definition": "Action de recruter une personne pour lui confier un emploi.",
+      "example": "L’entreprise prévoit l’embauche de plusieurs personnes au printemps.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "cv",
+      "word": "cv",
+      "definition": "Document qui présente le parcours professionnel, les études et les compétences d’une personne qui cherche un emploi.",
+      "example": "J’ai ajouté mon expérience récente à mon cv avant de l’envoyer.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "accréditation",
+      "word": "accréditation",
+      "definition": "Reconnaissance officielle qui autorise une personne ou un organisme à exercer une activité ou à fournir un service.",
+      "example": "Elle vérifie si son accréditation est reconnue au Québec.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "entretien",
+      "word": "entretien",
+      "definition": "Rencontre durant laquelle une personne candidate et un employeur discutent d’un emploi.",
+      "example": "Pendant l’entretien, Malik a parlé de ses compétences en service à la clientèle.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "reconversion",
+      "word": "reconversion",
+      "definition": "Changement de métier ou de domaine professionnel, souvent accompagné d’une nouvelle formation.",
+      "example": "Après plusieurs années dans la vente, sa reconversion en comptabilité lui a permis de changer de carrière.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    }
+  ],
+  "grammar": [
+    {
+      "id": "conditionnel_present_postuler",
+      "title": "Le conditionnel présent du verbe postuler",
+      "explanation": "Le conditionnel présent peut exprimer un souhait ou rendre une demande plus polie. Pour le verbe postuler : je postulerais, tu postulerais, il ou elle postulerait, nous postulerions, vous postuleriez, ils ou elles postuleraient.",
+      "example": "Je postulerais à ce poste si mon accréditation était reconnue.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    }
+  ],
+  "listening": [
+    {
+      "id": "audio_1",
+      "instruction": "Écoutez le message de la conseillère en emploi, puis répondez à la question sans consulter de transcription.",
+      "audio_text": "Bonjour, votre cv est clair et présente bien vos compétences. Je vous conseille d’ajouter les dates de vos dernières expériences. Une entreprise de Québec prévoit l’embauche d’une personne pour son équipe de soutien. Vous pourriez lui transmettre votre candidature avant vendredi.",
+      "media_mode": "audio_only",
+      "audio_enabled": true,
+      "show_transcript_before_answer": false
+    },
+    {
+      "id": "audio_2",
+      "instruction": "Écoutez le témoignage, puis répondez à la question sans consulter de transcription.",
+      "audio_text": "J’ai fait une reconversion après avoir travaillé dans la restauration pendant plusieurs années. La semaine dernière, j’ai passé un entretien pour un poste dans une clinique. L’employeur veut aussi vérifier si mon accréditation est reconnue au Québec. Je postulerais à d’autres postes dans le domaine si cette démarche aboutissait.",
+      "media_mode": "audio_only",
+      "audio_enabled": true,
+      "show_transcript_before_answer": false
+    }
+  ],
+  "quiz": [
+    {
+      "id": "q1",
+      "question": "Que signifie le mot « embauche » ?",
+      "options": [
+        "Le recrutement d’une personne pour un emploi",
+        "La présentation d’un parcours professionnel",
+        "Le changement de domaine professionnel"
+      ],
+      "answer": "Le recrutement d’une personne pour un emploi",
+      "explanation": "L’embauche est l’action de recruter une personne pour lui confier un emploi.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "q2",
+      "question": "Quel document la conseillère recommande-t-elle d’améliorer ?",
+      "options": [
+        "Le cv",
+        "L’accréditation",
+        "Le contrat de travail"
+      ],
+      "answer": "Le cv",
+      "explanation": "La conseillère dit que le cv présente bien les compétences, mais recommande d’ajouter les dates des expériences.",
+      "audio_ref": "audio_1",
+      "media_mode": "audio_only",
+      "audio_enabled": true,
+      "show_transcript_before_answer": false
+    },
+    {
+      "id": "q3",
+      "question": "Que peut confirmer une accréditation ?",
+      "options": [
+        "Une reconnaissance officielle pour exercer une activité",
+        "Une invitation à un entretien",
+        "Une expérience de travail à l’étranger"
+      ],
+      "answer": "Une reconnaissance officielle pour exercer une activité",
+      "explanation": "L’accréditation est une reconnaissance officielle liée à l’exercice d’une activité ou à la prestation d’un service.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    },
+    {
+      "id": "q4",
+      "question": "Quelle rencontre la personne a-t-elle passée la semaine dernière ?",
+      "options": [
+        "Un entretien pour un poste dans une clinique",
+        "Une formation pour changer de métier",
+        "Une séance pour rédiger son cv"
+      ],
+      "answer": "Un entretien pour un poste dans une clinique",
+      "explanation": "La personne raconte qu’elle a passé un entretien pour un poste dans une clinique.",
+      "audio_ref": "audio_2",
+      "media_mode": "audio_only",
+      "audio_enabled": true,
+      "show_transcript_before_answer": false
+    },
+    {
+      "id": "q5",
+      "question": "Complétez la phrase avec le conditionnel présent : « Après sa reconversion, elle _____ à un poste dans son nouveau domaine. »",
+      "options": [
+        "postulerait",
+        "postule",
+        "postulera"
+      ],
+      "answer": "postulerait",
+      "explanation": "« Postulerait » est la forme du conditionnel présent à la troisième personne du singulier. Une reconversion est un changement de métier ou de domaine professionnel.",
+      "media_mode": "text_only",
+      "audio_enabled": false
+    }
+  ],
+  "writing_task": {
+    "instruction": "Rédigez de trois à quatre phrases pour présenter votre recherche d’emploi ou une reconversion professionnelle. Employez au moins deux mots de la liste et une forme du conditionnel présent du verbe postuler.",
+    "media_mode": "text_only",
+    "audio_enabled": false
+  }
+}
