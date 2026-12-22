@@ -750,6 +750,11 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
         conn.close()
         return []
 
+    def normalize_question_text(text: str):
+        return " ".join(
+            "".join(char for char in text.casefold() if char.isalnum() or char.isspace()).split()
+        )
+
     if user_id is not None:
         ensure_adaptive_tables()
         stats_rows = cur.execute(
@@ -783,13 +788,22 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
             weight *= max(0.15, 1.15 - st_row["mastery_score"])
             weighted.append((weight, q))
 
-        selected, used_templates, used_ids = [], set(), set()
+        selected, used_templates, used_ids, used_question_texts = [], set(), set(), set()
         while len(selected) < count and weighted:
             candidates = [
                 (w, q)
                 for (w, q) in weighted
-                if q["id"] not in used_ids and (q.get("template_id") or f"q_{q['id']}") not in used_templates
+                if q["id"] not in used_ids
+                and (q.get("template_id") or f"q_{q['id']}") not in used_templates
+                and normalize_question_text(q.get("question_text") or "") not in used_question_texts
             ]
+            if not candidates:
+                candidates = [
+                    (w, q)
+                    for (w, q) in weighted
+                    if q["id"] not in used_ids
+                    and normalize_question_text(q.get("question_text") or "") not in used_question_texts
+                ]
             if not candidates:
                 candidates = [(w, q) for (w, q) in weighted if q["id"] not in used_ids]
             if not candidates:
@@ -806,6 +820,7 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
             selected.append(chosen)
             used_ids.add(chosen["id"])
             used_templates.add(chosen.get("template_id") or f"q_{chosen['id']}")
+            used_question_texts.add(normalize_question_text(chosen.get("question_text") or ""))
         return order_questions_by_difficulty(selected, level_filter)
 
     rows = cur.execute(
@@ -813,13 +828,19 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
         (level_filter, max(count * 25, 400)),
     ).fetchall()
     conn.close()
-    selected, used_templates, used_ids = [], set(), set()
+    selected, used_templates, used_ids, used_question_texts = [], set(), set(), set()
     for r in rows:
         item = dict(r)
         tpl = item.get("template_id") or f"q_{item['id']}"
-        if tpl not in used_templates and item["id"] not in used_ids:
+        normalized_text = normalize_question_text(item.get("question_text") or "")
+        if (
+            tpl not in used_templates
+            and item["id"] not in used_ids
+            and normalized_text not in used_question_texts
+        ):
             used_templates.add(tpl)
             used_ids.add(item["id"])
+            used_question_texts.add(normalized_text)
             selected.append(item)
             if len(selected) == count:
                 break
@@ -827,6 +848,11 @@ def fetch_session_questions(user_id: int | None, level_filter: str, count: int =
 
 
 def fetch_placement_40_questions():
+    def normalize_question_text(text: str):
+        return " ".join(
+            "".join(char for char in text.casefold() if char.isalnum() or char.isspace()).split()
+        )
+
     part_a2_b1 = fetch_session_questions(None, "A2_B1_ENTRY", count=30)
     if len(part_a2_b1) < 30:
         part_a2_b1 += fetch_session_questions(None, "B1", count=30 - len(part_a2_b1))
@@ -834,12 +860,14 @@ def fetch_placement_40_questions():
     if len(part_b1_b2) < 10:
         part_b1_b2 += fetch_session_questions(None, "B2", count=10 - len(part_b1_b2))
 
-    combined, seen_tpl, seen_ids = [], set(), set()
+    combined, seen_tpl, seen_ids, seen_questions = [], set(), set(), set()
     for q in part_a2_b1 + part_b1_b2:
         tpl = q.get("template_id") or f"q_{q['id']}"
-        if tpl not in seen_tpl and q["id"] not in seen_ids:
+        normalized_text = normalize_question_text(q.get("question_text") or "")
+        if tpl not in seen_tpl and q["id"] not in seen_ids and normalized_text not in seen_questions:
             seen_tpl.add(tpl)
             seen_ids.add(q["id"])
+            seen_questions.add(normalized_text)
             combined.append(q)
 
     if len(combined) < 40:
@@ -847,8 +875,12 @@ def fetch_placement_40_questions():
         if os.path.exists(placement_path):
             with open(placement_path, encoding="utf-8") as placement_file:
                 placement_data = json.load(placement_file).get("placement_test", [])
-            seen_questions = {q.get("question_text") for q in combined}
             for index, item in enumerate(placement_data):
+                normalized_text = (
+                    normalize_question_text(item["question"])
+                    if isinstance(item, dict) and isinstance(item.get("question"), str)
+                    else ""
+                )
                 if (
                     len(combined) >= 40
                     or not isinstance(item, dict)
@@ -856,7 +888,7 @@ def fetch_placement_40_questions():
                     or not isinstance(item.get("options"), list)
                     or len(item["options"]) < 2
                     or item.get("answer") not in item["options"]
-                    or item["question"] in seen_questions
+                    or normalized_text in seen_questions
                 ):
                     continue
                 options = list(item["options"])
@@ -883,7 +915,7 @@ def fetch_placement_40_questions():
                         "explanation": item.get("explanation", ""),
                     }
                 )
-                seen_questions.add(item["question"])
+                seen_questions.add(normalized_text)
 
     if len(combined) < 40 and QUESTION_ENGINE_AVAILABLE:
         missing = 40 - len(combined)
@@ -905,10 +937,10 @@ def fetch_placement_40_questions():
             )
         for item in engine_items[:missing]:
             normalized = _normalize_engine_item(item)
-            if normalized.get("question_text") not in {
-                q.get("question_text") for q in combined
-            }:
+            normalized_text = normalize_question_text(normalized.get("question_text") or "")
+            if normalized_text not in seen_questions:
                 combined.append(normalized)
+                seen_questions.add(normalized_text)
 
     return combined[:40]
 
