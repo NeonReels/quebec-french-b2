@@ -4,8 +4,10 @@ import json
 import logging
 import os
 import random
+import re
 import secrets
 import sqlite3
+import unicodedata
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -1033,7 +1035,7 @@ def render_auth_screen():
 
     st.markdown("<h1 style='text-align:center;'>🍁 TEFAQ / TCF Québec — Préparation B2</h1>", unsafe_allow_html=True)
     st.info(
-        "Bonjour ! Ici, vous passerez un test initial simple afin de vérifier que cette application vous aide à apprendre et à progresser efficacement. En cas de réussite au premier examen de 40 questions — avec un minimum de 70 % de bonnes réponses — vous débloquerez un parcours de 40 leçons au niveau B1, puis de 40 leçons au niveau B2. À la fin du niveau B1, vous devrez repasser un examen pour passer au niveau B2. Les examens réussis ici et les thèmes travaillés visent à vous préparer au mieux à l’examen officiel — notamment l’attestation de résultats du TCF Canada (France Éducation international) ou du TEF Canada, selon votre objectif."
+        "Bonjour ! Commencez par le test de classement. Une réussite (au moins 70 %) ouvre le parcours B1. L’accès au niveau B2 reste verrouillé jusqu’à la réussite de l’examen final B1 et l’achat de l’accès B2. Les exercices visent à vous préparer à l’examen officiel — notamment au TCF Canada ou au TEF Canada, selon votre objectif."
     )
     st.info(
         f"Il faut obtenir au moins **{PLACEMENT_PASS_THRESHOLD_PERCENT:g} %** "
@@ -1147,19 +1149,188 @@ def reset_guided_lesson_state():
         st.session_state.pop(key, None)
 
 
-def render_guided_lesson(user: dict):
-    try:
-        lessons = load_b1_lessons()
-    except (OSError, ValueError, json.JSONDecodeError) as error:
-        st.error(f"Impossible de charger les leçons B1 : {error}")
+WRITING_SPELLING_FIXES = {
+    "accreditation": "accréditation",
+    "accreditations": "accréditations",
+    "apres": "après",
+    "competence": "compétence",
+    "competences": "compétences",
+    "deja": "déjà",
+    "delai": "délai",
+    "demarche": "démarche",
+    "demarches": "démarches",
+    "diplome": "diplôme",
+    "diplomes": "diplômes",
+    "equipe": "équipe",
+    "experience": "expérience",
+    "experiences": "expériences",
+    "etude": "étude",
+    "etudes": "études",
+    "metier": "métier",
+    "metiers": "métiers",
+    "preavis": "préavis",
+    "proprietaire": "propriétaire",
+    "quebec": "Québec",
+    "regle": "règle",
+    "regles": "règles",
+    "reussir": "réussir",
+    "reussite": "réussite",
+    "specialite": "spécialité",
+    "verifie": "vérifie",
+    "verifient": "vérifient",
+    "verifier": "vérifier",
+    "verifies": "vérifies",
+    "verifiez": "vérifiez",
+    "verifions": "vérifions",
+}
+
+WRITING_GRAMMAR_FORMS = {
+    "subjonctif_present_verifier": (
+        "vérifie",
+        "vérifies",
+        "vérifiions",
+        "vérifiiez",
+        "vérifient",
+    ),
+    "conditionnel_present_postuler": (
+        "postulerais",
+        "postulerait",
+        "postulerions",
+        "postuleriez",
+        "postuleraient",
+    ),
+}
+
+
+def _normalize_french_word(word: str) -> str:
+    decomposed = unicodedata.normalize("NFD", word.casefold())
+    return "".join(char for char in decomposed if unicodedata.category(char) != "Mn")
+
+
+def analyze_guided_writing(response: str, lesson: dict) -> dict:
+    words = re.findall(r"[^\W\d_]+", response, flags=re.UNICODE)
+    normalized_words = {_normalize_french_word(word) for word in words}
+    vocabulary_hits = []
+    for item in lesson["vocabulary"]:
+        normalized_term = _normalize_french_word(item["word"])
+        variants = {normalized_term, f"{normalized_term}s"}
+        if normalized_term == "bail":
+            variants.add("baux")
+        if normalized_term == "cv":
+            variants.add("cvs")
+        if normalized_words.intersection(variants):
+            vocabulary_hits.append(item["word"])
+
+    grammar_id = lesson["grammar"][0]["id"] if lesson["grammar"] else ""
+    grammar_forms = WRITING_GRAMMAR_FORMS.get(grammar_id, ())
+    normalized_forms = {_normalize_french_word(form) for form in grammar_forms}
+    grammar_present = bool(normalized_words.intersection(normalized_forms))
+
+    spelling_errors = []
+    seen_errors = set()
+    for word in words:
+        normalized_word = word.casefold()
+        correction = WRITING_SPELLING_FIXES.get(normalized_word)
+        if correction and normalized_word not in seen_errors:
+            spelling_errors.append((word, correction))
+            seen_errors.add(normalized_word)
+
+    sentence_count = len(re.findall(r"[.!?]+", response))
+    if words and sentence_count == 0:
+        sentence_count = 1
+    return {
+        "idea_present": len(normalized_words) >= 3 and bool(vocabulary_hits),
+        "vocabulary_hits": vocabulary_hits,
+        "grammar_present": grammar_present,
+        "spelling_errors": spelling_errors,
+        "sentence_count": sentence_count,
+    }
+
+
+def render_guided_writing_task(lesson: dict):
+    lesson_id = lesson["id"]
+    response_key = f"guided_writing_{lesson_id}"
+    st.subheader("Tâche écrite")
+    st.write(lesson["writing_task"]["instruction"])
+    response = st.text_area(
+        "Votre texte",
+        key=response_key,
+        height=120,
+    )
+    if st.button("Vérifier ma réponse", key=f"check_writing_{lesson_id}"):
+        st.session_state[f"writing_feedback_{lesson_id}"] = {
+            "response": response,
+            "details": analyze_guided_writing(response, lesson),
+        }
+
+    feedback = st.session_state.get(f"writing_feedback_{lesson_id}")
+    if not feedback:
         return
+    if feedback["response"] != response:
+        st.caption("Votre texte a changé. Vérifiez-le de nouveau pour actualiser le retour.")
+        return
+
+    details = feedback["details"]
+    st.markdown("#### Retour structuré")
+    if details["idea_present"]:
+        st.success(
+            "Idée principale présente et compréhensible. "
+            "Validation satisfaisante : aucune feuille n’est retirée pour cette tâche."
+        )
+    else:
+        st.info(
+            "Idée principale à préciser. Ajoutez une idée complète et un mot lié à la leçon. "
+            "Cette vérification ne retire jamais de feuille."
+        )
+
+    found_words = ", ".join(details["vocabulary_hits"]) or "aucun mot repéré"
+    st.write(
+        f"Vocabulaire de la leçon repéré : {found_words} "
+        f"({len(details['vocabulary_hits'])} mot(s) sur au moins 2 demandés)."
+    )
+    grammar_status = "forme repérée" if details["grammar_present"] else "forme non repérée"
+    st.write(f"Grammaire ciblée : {grammar_status}.")
+    st.write(
+        f"Longueur estimée : {details['sentence_count']} phrase(s) "
+        "(la consigne en demande de 3 à 4)."
+    )
+
+    st.markdown("**Orthographe et accents simples**")
+    if details["spelling_errors"]:
+        for incorrect, correction in details["spelling_errors"]:
+            st.write(f"« {incorrect} » → « {correction} »")
+    else:
+        st.write("Aucune faute simple d’orthographe ou d’accent repérée.")
+
+    st.markdown("**Rappel de grammaire**")
+    for item in lesson["grammar"]:
+        st.write(item["explanation"])
+    st.markdown("**Rappel de vocabulaire**")
+    for item in lesson["vocabulary"]:
+        st.write(f"**{item['word']}** : {item['definition']}")
+
+
+def render_guided_lesson(user: dict, lessons: list[dict] | None = None):
+    if lessons is None:
+        try:
+            lessons = load_b1_lessons()
+        except (OSError, ValueError, json.JSONDecodeError) as error:
+            st.error(f"Impossible de charger les leçons B1 : {error}")
+            return
 
     if not lessons:
         st.error("Aucune leçon B1 n’a été trouvée dans le dossier lessons.")
         return
 
-    lesson_index = max(0, int(user.get("b1_lesson", 1)) - 1)
-    if lesson_index >= len(lessons):
+    progress_lesson = max(1, int(user.get("b1_lesson", 1)))
+    unlocked_count = min(progress_lesson, len(lessons))
+    selected_lesson = st.session_state.get("guided_lesson_selection", progress_lesson)
+    selected_lesson = min(max(int(selected_lesson), 1), unlocked_count)
+    lesson_index = selected_lesson - 1
+    is_review = selected_lesson < progress_lesson
+    lesson = lessons[lesson_index]
+
+    if progress_lesson > len(lessons):
         if user.get("b1_exam_passed") == 1:
             st.success("Vous avez terminé le parcours B1 et réussi l’examen final.")
         else:
@@ -1170,10 +1341,8 @@ def render_guided_lesson(user: dict):
                 st.session_state["b1_exam_result_recorded"] = False
                 start_new_session(user)
                 st.rerun()
-        return
 
-    lesson = lessons[lesson_index]
-    if st.session_state.get("guided_lesson_id") != lesson["id"]:
+    if not is_review and st.session_state.get("guided_lesson_id") != lesson["id"]:
         reset_guided_lesson_state()
         st.session_state["guided_lesson_id"] = lesson["id"]
         st.session_state["guided_question_index"] = 0
@@ -1183,7 +1352,8 @@ def render_guided_lesson(user: dict):
         st.session_state["guided_result_recorded"] = False
 
     st.title(lesson["title"])
-    st.caption(f"Leçon B1 {lesson_index + 1} sur {len(lessons)}")
+    status = "consultation" if is_review else "en cours"
+    st.caption(f"Leçon B1 {selected_lesson} sur {len(lessons)} — {status}")
 
     st.subheader("Vocabulaire")
     for item in lesson["vocabulary"]:
@@ -1205,15 +1375,24 @@ def render_guided_lesson(user: dict):
         elif item.get("audio_text"):
             st.write(item["audio_text"])
 
-    st.subheader("Tâche écrite")
-    st.write(lesson["writing_task"]["instruction"])
-    st.text_area(
-        "Votre texte",
-        key=f"guided_writing_{lesson['id']}",
-        height=120,
-    )
+    render_guided_writing_task(lesson)
 
     quiz = lesson["quiz"]
+    if is_review:
+        st.subheader("Quiz — consultation")
+        for question in quiz:
+            st.markdown(f"**{question['question']}**")
+            if question["media_mode"] == "audio_only":
+                audio_item = listening_by_id[question["audio_ref"]]
+                render_audio_player(
+                    audio_item["audio_text"],
+                    f"{lesson['id']}_{question['id']}_consultation",
+                )
+            st.write("Choix : " + " · ".join(question["options"]))
+            st.write(f"Réponse : {question['answer']}")
+            st.write(question["explanation"])
+        return
+
     question_index = st.session_state["guided_question_index"]
     if question_index < len(quiz):
         question = quiz[question_index]
@@ -1293,6 +1472,9 @@ def render_guided_lesson(user: dict):
         if st.button("Continuer le parcours ➡️", use_container_width=True):
             user["b1_lesson"] = min(100, user["b1_lesson"] + 1)
             save_user_progress(user)
+            st.session_state["guided_lesson_selection_next"] = min(
+                user["b1_lesson"], len(lessons)
+            )
             reset_guided_lesson_state()
             st.rerun()
     else:
@@ -1345,6 +1527,8 @@ def render_main_app():
         st.session_state["b1_exam_active"] = False
         reset_guided_lesson_state()
 
+    guided_lessons = None
+    guided_lesson_error = None
     with st.sidebar:
         st.markdown(f"### 👤 {user['username']}")
         leaves = int(user["leaves_count"])
@@ -1376,6 +1560,46 @@ def render_main_app():
                 use_container_width=True,
             )
             st.warning(b2_access_message(user))
+        if selected_stage == "b1" and not st.session_state.get("b1_exam_active"):
+            try:
+                guided_lessons = load_b1_lessons()
+            except (OSError, ValueError, json.JSONDecodeError) as error:
+                guided_lesson_error = error
+                guided_lessons = []
+            if guided_lessons:
+                unlocked_count = min(
+                    max(1, int(user.get("b1_lesson", 1))),
+                    len(guided_lessons),
+                )
+                lesson_options = tuple(range(1, unlocked_count + 1))
+                next_selection = st.session_state.pop(
+                    "guided_lesson_selection_next", None
+                )
+                if next_selection is not None:
+                    st.session_state["guided_lesson_selection"] = min(
+                        max(1, int(next_selection)), unlocked_count
+                    )
+                elif (
+                    st.session_state.get("guided_lesson_selection")
+                    not in lesson_options
+                ):
+                    st.session_state["guided_lesson_selection"] = min(
+                        max(1, int(user.get("b1_lesson", 1))),
+                        unlocked_count,
+                    )
+                st.selectbox(
+                    "Leçon B1",
+                    options=lesson_options,
+                    key="guided_lesson_selection",
+                    format_func=lambda number: (
+                        f"Leçon {number} — {guided_lessons[number - 1]['title']}"
+                        + (
+                            " (validée)"
+                            if number < user["b1_lesson"]
+                            else " (en cours)"
+                        )
+                    ),
+                )
         with st.expander("Code de récupération"):
             st.caption("Créez ou remplacez le code utilisé pour réinitialiser votre mot de passe.")
             with st.form("recovery_code_form"):
@@ -1395,6 +1619,7 @@ def render_main_app():
         user["current_stage"] = selected_stage
         save_user_progress(user)
         st.session_state["quiz_questions"] = []
+        st.session_state["b1_exam_active"] = False
         reset_guided_lesson_state()
         st.rerun()
         return
@@ -1406,7 +1631,10 @@ def render_main_app():
     if user["current_stage"] == "b1" and not st.session_state.get(
         "b1_exam_active"
     ):
-        render_guided_lesson(user)
+        if guided_lesson_error:
+            st.error(f"Impossible de charger les leçons B1 : {guided_lesson_error}")
+            return
+        render_guided_lesson(user, guided_lessons)
         return
 
     if "quiz_questions" not in st.session_state or not st.session_state["quiz_questions"]:
