@@ -34,6 +34,9 @@ except Exception:
     QUESTION_ENGINE_AVAILABLE = False
 
 PLACEMENT_PASS_THRESHOLD_PERCENT = 70.0
+# Passer à False pour réactiver les contrôles d’accès et l’authentification.
+DEV_OPEN_ACCESS = True
+DEV_DEMO_USERNAME = "__dev_open_access_demo__"
 
 # =====================================================================
 # 1. CONFIGURATION & STYLE CLASSIQUE SERIF (TEFAQ / TCF QUÉBEC)
@@ -326,7 +329,7 @@ def register_user(
             "Accès refusé : un test de classement valide "
             f"(≥ {PLACEMENT_PASS_THRESHOLD_PERCENT:g} %) est requis pour créer un compte."
         )
-    if current_stage == "b2":
+    if current_stage == "b2" and not DEV_OPEN_ACCESS:
         return False, b2_access_message(
             {"b1_exam_passed": 0, "b2_purchased": 0}
         )
@@ -367,6 +370,45 @@ def register_user(
     except Exception as e:
         conn.close()
         return False, f"Erreur de base de données : {e}"
+
+
+def ensure_demo_user() -> dict:
+    username = DEV_DEMO_USERNAME
+    conn = get_db_connection()
+    row = conn.execute(
+        "SELECT * FROM users WHERE username = ?",
+        (username,),
+    ).fetchone()
+    if row:
+        conn.close()
+        return dict(row)
+
+    today_qc = get_quebec_today_str()
+    cursor = conn.execute(
+        """
+        INSERT INTO users (
+            username, password_hash, current_stage, b1_lesson, b2_lesson,
+            b1_exam_passed, b2_purchased, syrup_liters, leaves_count,
+            last_leaf_date, shield_active, streak_days, total_correct,
+            total_answered, created_at
+        ) VALUES (?, ?, 'b1', 1, 1, 0, 0, 2.50, 5, ?, 0, 0, 0, 0, ?)
+        """,
+        (
+            username,
+            hash_password(secrets.token_urlsafe(32)),
+            today_qc,
+            datetime.now(QC_TZ).isoformat(),
+        ),
+    )
+    conn.commit()
+    row = conn.execute(
+        "SELECT * FROM users WHERE id = ?",
+        (cursor.lastrowid,),
+    ).fetchone()
+    conn.close()
+    if not row:
+        raise RuntimeError("Impossible de créer le compte de démonstration.")
+    return dict(row)
 
 
 def login_user(username: str, password: str):
@@ -952,7 +994,7 @@ def render_guest_placement_test():
         total_q = len(q_list)
         score = st.session_state["guest_score"]
         pct = (score / total_q) * 100 if total_q else 0
-        if pct < PLACEMENT_PASS_THRESHOLD_PERCENT:
+        if pct < PLACEMENT_PASS_THRESHOLD_PERCENT and not DEV_OPEN_ACCESS:
             st.session_state["guest_placement_blocked"] = True
             st.session_state["guest_placement_done"] = False
             st.session_state["guest_placement_active"] = False
@@ -1029,6 +1071,10 @@ def render_guest_placement_test():
 
 
 def render_auth_screen():
+    if DEV_OPEN_ACCESS:
+        st.info("Mode développement : accès direct au compte de démonstration.")
+        return
+
     if st.session_state.get("guest_placement_active"):
         render_guest_placement_test()
         return
@@ -1519,7 +1565,7 @@ def render_main_app():
 
     user = refresh_daily_leaves(user)
     st.session_state["user_data"] = user
-    has_b2_access = can_access_b2(user)
+    has_b2_access = DEV_OPEN_ACCESS or can_access_b2(user)
     if not has_b2_access and user["current_stage"] != "b1":
         user["current_stage"] = "b1"
         save_user_progress(user)
@@ -1624,7 +1670,7 @@ def render_main_app():
         st.rerun()
         return
 
-    if leaves <= 0 and not user["shield_active"]:
+    if not DEV_OPEN_ACCESS and leaves <= 0 and not user["shield_active"]:
         st.warning("Vous avez utilisé vos 5 feuilles quotidiennes. Revenez demain à minuit (heure du Québec).")
         return
 
@@ -1756,6 +1802,16 @@ def render_main_app():
 # =====================================================================
 # 8. POINT D'ENTRÉE
 # =====================================================================
+if DEV_OPEN_ACCESS:
+    sync_user_to_session(ensure_demo_user())
+elif (st.session_state.get("user_data") or {}).get("username") == DEV_DEMO_USERNAME:
+    st.session_state["authenticated"] = False
+    st.session_state["user_id"] = None
+    st.session_state["user_data"] = None
+    for key in ("quiz_questions", "training_mode_selection", "b1_exam_active"):
+        st.session_state.pop(key, None)
+    reset_guided_lesson_state()
+
 if st.session_state.get("authenticated") and st.session_state.get("user_id"):
     render_main_app()
 else:
