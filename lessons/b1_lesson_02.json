@@ -57,16 +57,8 @@
   "listening": [
     {
       "id": "audio_1",
-      "instruction": "Écoutez le message de la conseillère en emploi, puis répondez à la question sans consulter de transcription.",
-      "audio_text": "Bonjour, votre cv est clair et présente bien vos compétences. Je vous conseille d’ajouter les dates de vos dernières expériences. Une entreprise de Québec prévoit l’embauche d’une personne pour son équipe de soutien. Vous pourriez lui transmettre votre candidature avant vendredi.",
-      "media_mode": "audio_only",
-      "audio_enabled": true,
-      "show_transcript_before_answer": false
-    },
-    {
-      "id": "audio_2",
-      "instruction": "Écoutez le témoignage, puis répondez à la question sans consulter de transcription.",
-      "audio_text": "J’ai fait une reconversion après avoir travaillé dans la restauration pendant plusieurs années. La semaine dernière, j’ai passé un entretien pour un poste dans une clinique. L’employeur veut aussi vérifier si mon accréditation est reconnue au Québec. Je postulerais à d’autres postes dans le domaine si cette démarche aboutissait.",
+      "instruction": "Écoutez le message de la conseillère en emploi. La transcription reste masquée pendant l’exercice.",
+      "audio_text": "Bonjour, j’ai bien reçu votre cv. Pour le poste de soutien, je postulerais dès que votre dossier serait prêt. Vous pourriez préciser les dates de vos expériences et vérifier si votre accréditation est reconnue au Québec. N’hésitez pas à m’appeler avant l’entretien.",
       "media_mode": "audio_only",
       "audio_enabled": true,
       "show_transcript_before_answer": false
@@ -75,70 +67,66 @@
   "quiz": [
     {
       "id": "q1",
-      "question": "Que signifie le mot « embauche » ?",
+      "question": "Quelle phrase emploie le conditionnel présent de « postuler » à la première personne du singulier ?",
       "options": [
-        "Le recrutement d’une personne pour un emploi",
-        "La présentation d’un parcours professionnel",
-        "Le changement de domaine professionnel"
+        "Je postulerais à cet emploi.",
+        "Je postule à cet emploi chaque semaine.",
+        "Je vais postuler à cet emploi demain."
       ],
-      "answer": "Le recrutement d’une personne pour un emploi",
-      "explanation": "L’embauche est l’action de recruter une personne pour lui confier un emploi.",
+      "answer": "Je postulerais à cet emploi.",
+      "explanation": "Le conditionnel présent de « postuler » avec « je » est « je postulerais ». Il peut exprimer un souhait.",
       "media_mode": "text_only",
       "audio_enabled": false
     },
     {
       "id": "q2",
-      "question": "Quel document la conseillère recommande-t-elle d’améliorer ?",
+      "question": "Quelle est la forme du conditionnel présent de « postuler » avec « vous » ?",
       "options": [
-        "Le cv",
-        "L’accréditation",
-        "Le contrat de travail"
+        "Vous postuleriez",
+        "Vous postulez",
+        "Vous avez postulé"
       ],
-      "answer": "Le cv",
-      "explanation": "La conseillère dit que le cv présente bien les compétences, mais recommande d’ajouter les dates des expériences.",
-      "audio_ref": "audio_1",
-      "media_mode": "audio_only",
-      "audio_enabled": true,
-      "show_transcript_before_answer": false
+      "answer": "Vous postuleriez",
+      "explanation": "Avec « vous », le conditionnel présent de « postuler » est « vous postuleriez ». « Vous postulez » est au présent et « vous avez postulé » au passé composé.",
+      "media_mode": "text_only",
+      "audio_enabled": false
     },
     {
       "id": "q3",
-      "question": "Que peut confirmer une accréditation ?",
+      "question": "Quelle forme du conditionnel présent complète la phrase : « Nous _____ à un poste de soutien si une place se libérait » ?",
       "options": [
-        "Une reconnaissance officielle pour exercer une activité",
-        "Une invitation à un entretien",
-        "Une expérience de travail à l’étranger"
+        "postulerions",
+        "avons postulé",
+        "postulons"
       ],
-      "answer": "Une reconnaissance officielle pour exercer une activité",
-      "explanation": "L’accréditation est une reconnaissance officielle liée à l’exercice d’une activité ou à la prestation d’un service.",
+      "answer": "postulerions",
+      "explanation": "Avec « nous », le conditionnel présent de « postuler » est « nous postulerions ». La proposition « si une place se libérait » présente une situation hypothétique.",
       "media_mode": "text_only",
       "audio_enabled": false
     },
     {
       "id": "q4",
-      "question": "Quelle rencontre la personne a-t-elle passée la semaine dernière ?",
+      "question": "Quelle formulation exprime poliment le souhait de postuler à un emploi ?",
       "options": [
-        "Un entretien pour un poste dans une clinique",
-        "Une formation pour changer de métier",
-        "Une séance pour rédiger son cv"
+        "Je postulerais volontiers à ce poste si mon profil vous convenait.",
+        "Je postule à ce poste chaque année.",
+        "J’ai postulé à ce poste hier."
       ],
-      "answer": "Un entretien pour un poste dans une clinique",
-      "explanation": "La personne raconte qu’elle a passé un entretien pour un poste dans une clinique.",
-      "audio_ref": "audio_2",
-      "media_mode": "audio_only",
-      "audio_enabled": true,
-      "show_transcript_before_answer": false
+      "answer": "Je postulerais volontiers à ce poste si mon profil vous convenait.",
+      "explanation": "Le conditionnel présent « je postulerais » exprime ici un souhait avec une nuance de politesse.",
+      "media_mode": "text_only",
+      "audio_enabled": false
     },
     {
       "id": "q5",
-      "question": "Complétez la phrase avec le conditionnel présent : « Après sa reconversion, elle _____ à un poste dans son nouveau domaine. »",
+      "question": "Complétez avec le conditionnel présent : « Avec une formation supplémentaire, elle _____ à un poste de coordination. »",
       "options": [
         "postulerait",
-        "postule",
-        "postulera"
+        "a postulé",
+        "va postuler"
       ],
       "answer": "postulerait",
-      "explanation": "« Postulerait » est la forme du conditionnel présent à la troisième personne du singulier. Une reconversion est un changement de métier ou de domaine professionnel.",
+      "explanation": "« Postulerait » est la forme du conditionnel présent à la troisième personne du singulier. Elle présente ici un souhait lié à une condition.",
       "media_mode": "text_only",
       "audio_enabled": false
     }
